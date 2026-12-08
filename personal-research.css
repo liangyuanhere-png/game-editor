@@ -1,0 +1,20 @@
+.personal-research {margin:16px 0;border-block:1px solid var(--line);color:var(--text)}
+.personal-research summary {padding:12px 0;font-size:13px;font-weight:600}
+.pr-body {padding:0 0 16px;display:grid;gap:12px;min-width:0}
+.pr-header label,.pr-actions,.pr-search {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pr-header label,.pr-body p,.pr-field span {font-size:12px;color:var(--muted)}
+.pr-field {display:grid;min-width:0;gap:4px}
+.pr-search .pr-field {flex:1}
+.pr-search a {font-size:13px;align-self:flex-end;padding-block:7px}
+.pr-search [aria-disabled=true] {color:var(--muted)}
+.pr-table-wrap {overflow-x:auto}
+.pr-table-wrap table {width:100%;border-collapse:collapse;text-align:left;font-size:12px}
+.pr-table-wrap :is(td,th) {padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.pr-table-wrap th {color:var(--muted);font-weight:500}
+.pr-table-wrap td:first-child {min-width:170px}
+.pr-table-wrap td span,.pr-table-wrap small {display:block;line-height:1.6;overflow-wrap:anywhere}
+.pr-table-wrap small {color:var(--muted)}
+.pr-notes,.pr-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:10px}
+.pr-form {display:grid;gap:12px;padding:12px;background:var(--surface);border-radius:6px}
+.pr-form fieldset {min-width:0;margin:0;border:1px solid var(--line-strong);padding:10px}
+.pr-form legend {padding:0 5px;font-size:12px}

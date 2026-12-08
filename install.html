@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>发布准备 · Game Sandbox</title>
+<link rel="stylesheet" href="./app.css">
+<style>
+main.install {width:min(680px,100%);box-sizing:border-box;margin:8vh auto;padding:20px;color:var(--text)}
+.install h1 {font-size:24px}.install p {color:var(--quiet);line-height:1.6}
+.install ul {list-style:none;margin:18px 0;padding:0}
+.install li {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.install li a {overflow-wrap:anywhere}.install li label,.install small {color:var(--quiet)}
+.install li input {vertical-align:middle}.install #actions {display:flex;flex-wrap:wrap;gap:8px}
+</style>
+</head><body><main class="install">
+<h1>发布准备</h1>
+<p id="state" role="status">正在检查本机开发工具…</p>
+<div id="actions"></div>
+<ul id="resources"></ul>
+<noscript>请启用 JavaScript 以检测本机开发工具。</noscript>
+</main><script type="module" src="./install-page.js"></script></body></html>

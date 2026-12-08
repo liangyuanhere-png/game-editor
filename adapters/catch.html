@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{display:grid;place-items:center;background:#ecf0e7;color:#253b2c;font:16px/1.45 system-ui,sans-serif}
+main{width:min(100%,620px);padding:12px}header,.metrics{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font:700 clamp(18px,4vw,28px) Georgia,serif;margin:0 0 8px}.metrics{font-weight:650;white-space:nowrap}
+#field{height:clamp(180px,64vh,540px);position:relative;overflow:hidden;touch-action:none;border:2px solid #96aa89;border-bottom:8px solid #7a935c;border-radius:15px;background:linear-gradient(145deg,#dceedd,#f7f0cd)}
+#drop,#basket{position:absolute;line-height:1;transform:translateX(-50%);user-select:none;pointer-events:none}#drop{font-size:27px}#basket{bottom:2%;font-size:34px}
+#overlay{position:absolute;inset:0;background:#f4f6e6df;display:grid;align-content:center;justify-items:center;padding:1rem;text-align:center}#overlay[hidden]{display:none}#overlay h2{margin:0}#hint{margin:8px 0 16px}button{font:inherit;font-weight:650;color:white;background:#32573c;border:0;border-radius:8px;padding:8px 24px;cursor:pointer}
+</style>
+<main><header><h1 id="name"></h1><div class="metrics"><span id="score"></span><span id="missed"></span></div></header>
+<div id="field" tabindex="0" aria-label="游戏区域"><span id="drop"></span><span id="basket">🧺</span><div id="overlay"><h2 id="heading"></h2><p id="hint"></p><button id="play">开始游戏</button></div></div></main>
+<script>
+/*__ENGINE__*/
+const config = /*__CONFIG__*/;
+const byId = id => document.getElementById(id);
+const field = byId('field'), drop = byId('drop'), basket = byId('basket');
+const keys = new Set();
+let state, running = false, x = 50, dropX = 50, y = 0, last = 0, crossed = false;
+function draw() {
+  basket.style.left = x + '%';
+  drop.style.left = dropX + '%';
+  drop.style.top = y + '%';
+  byId('score').textContent = '得分 ' + state.score;
+  byId('missed').textContent = '漏接 ' + state.missed + ' / ' + config.missLimit;
+}
+function spawn() {
+  dropX = 7 + Math.random() * 86;
+  y = 0;
+  crossed = false;
+}
+function frame(time) {
+  if (!running) return;
+  const dt = Math.min((time - last) / 1000, 0.06);
+  last = time;
+  x = Math.max(4, Math.min(96, x + dt * 75 * (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')))));
+  y += 55 * dt;
+  // Test a crossing once. Scale the hit area with the visible basket on narrow screens.
+  const contact = 98 - 100 * basket.offsetHeight / field.clientHeight - 100 * drop.offsetHeight / field.clientHeight;
+  if (!crossed && y >= contact) {
+    crossed = true;
+    const caught = Math.abs(x - dropX) * field.clientWidth / 100 <= (basket.offsetWidth + drop.offsetWidth) * 0.43;
+    if (caught) { state = advanceCatch(state, 'catch', config); spawn(); }
+  }
+  if (y >= 100) { state = advanceCatch(state, 'miss', config); spawn(); }
+  draw();
+  if (state.ended) {
+    running = false; byId('heading').textContent = config.resultTitle;
+    byId('hint').textContent = '得分 ' + state.score + ' · 漏接 ' + state.missed + ' 次';
+    byId('play').textContent = '再玩一次'; byId('overlay').hidden = false;
+  } else requestAnimationFrame(frame);
+}
+function reset() {
+  state = {score: 0, missed: 0, ended: false};
+  keys.clear(); x = 50; spawn(); draw();
+}
+byId('name').textContent = config.name;
+drop.textContent = config.itemIcon;
+byId('heading').textContent = '接住' + config.itemName;
+const controls = {keyboard:'按左右方向键', pointer:'在游戏区域拖动或轻点', both:'按左右方向键，或在游戏区域拖动'};
+byId('hint').textContent = controls[config.input] + '移动篮子，漏接 ' + config.missLimit + ' 次结束。';
+byId('play').onclick = () => {
+  reset(); byId('overlay').hidden = true; field.focus();
+  running = true; last = performance.now(); requestAnimationFrame(frame);
+};
+function move(event) {
+  if (!running || config.input === 'keyboard') return;
+  const rect = field.getBoundingClientRect();
+  x = Math.max(4, Math.min(96, 100 * (event.clientX - rect.left) / rect.width)); draw();
+}
+field.addEventListener('pointerdown', event => { if (running) { field.setPointerCapture(event.pointerId); move(event); } });
+field.addEventListener('pointermove', event => { if (event.buttons || event.pointerType === 'mouse') move(event); });
+window.addEventListener('keydown', event => {
+  if (running && config.input !== 'pointer' && ['ArrowLeft','ArrowRight'].includes(event.key)) {
+    event.preventDefault(); keys.add(event.key);
+  }
+});
+window.addEventListener('keyup', event => keys.delete(event.key));
+window.addEventListener('blur', () => keys.clear());
+reset();
+</script></html>

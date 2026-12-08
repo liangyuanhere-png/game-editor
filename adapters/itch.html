@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设备升级</title>
+<style>
+:root{color-scheme:dark;--accent:#799dff;--on-accent:#000;--line:#343740;--muted:#a4aab8;--text:#edf0f6}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#131417;color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{background:#1b1d22;border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:14px;width:min(92vw,540px);padding:clamp(20px,5vw,36px);margin:16px auto}
+p,h1{overflow-wrap:anywhere}h1{font-size:clamp(1.4rem,5vw,2rem);margin:.4rem 0}p{margin:0 0 14px}
+dl{display:flex;gap:12px}dl>div{min-width:0;flex:1;border-bottom:1px solid var(--line);padding-bottom:8px}
+dt,legend,small{font-size:.8rem;color:var(--muted)}dd{margin:4px 0 0;font-size:1.3rem;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+fieldset{border:0;padding:0;margin:16px 0}legend{margin-bottom:6px;padding:0}
+button{cursor:pointer;border:1px solid var(--line);color:var(--text);background:#272a31;border-radius:8px;min-height:44px;padding:5px 13px;font:inherit}
+button:focus-visible{outline:3px solid #93aeff;outline-offset:2px}button[aria-pressed=true]{border-color:#7698e8;background:#29344e;color:#e3ebff}
+#upgrade{width:100%;color:var(--on-accent);background:var(--accent);border:1px solid var(--line);font-weight:bold}
+#upgrade[aria-disabled=true]{background:#292c33;color:var(--muted);cursor:default}
+#feedback{min-height:1.5em;margin:10px 0 0}
+</style>
+</head>
+<body><main>
+<small id="theme"></small><h1 id="name"></h1><p>首次设备升级</p>
+<dl><div><dt>余额</dt><dd id="balance"></dd></div><div><dt>设备等级</dt><dd id="level"></dd></div><div><dt>产速 / 秒</dt><dd id="rate"></dd></div></dl>
+<fieldset><legend>重置场景 · 初始金币</legend><button data-seed="80">80</button> <button data-seed="100">100</button> <button data-seed="120">120</button></fieldset>
+<button id="upgrade"></button><p id="feedback" role="status"></p>
+<small id="version"></small>
+</main>
+<script>
+'use strict';
+/*__ENGINE__*/
+const config = /*__CONFIG__*/;
+const element = id => document.getElementById(id);
+const scenarios = document.querySelectorAll('[data-seed]');
+let coins, upgraded, seed;
+document.title = config.name;
+element('theme').textContent = config.theme;
+element('name').textContent = config.name;
+element('version').textContent = '构建 ' + config.version;
+const channels = config.accent.slice(1).match(/../g).map(hex => {
+  const value = parseInt(hex, 16) / 255;
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+});
+const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+document.documentElement.style.setProperty('--accent', config.accent);
+document.documentElement.style.setProperty('--on-accent', luminance > 0.179 ? '#000' : '#fff');
+function refresh(message) {
+  const result = evaluateUpgrade(coins, config.price, config.rule);
+  element('balance').textContent = coins;
+  element('level').textContent = upgraded ? 2 : 1;
+  element('rate').textContent = upgraded ? 2 : 1;
+  element('upgrade').textContent = upgraded ? '升级已完成' : '升级设备 · ' + config.price + ' 金币';
+  element('upgrade').setAttribute('aria-disabled', String(upgraded || !result.eligible));
+  element('feedback').textContent = message;
+  scenarios.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.seed) === seed)));
+}
+function reset(value) {
+  coins = seed = value;
+  upgraded = false;
+  const result = evaluateUpgrade(coins, config.price, config.rule);
+  refresh(result.eligible ? '可升级至 2 级' : result.feedback);
+}
+scenarios.forEach(button => button.addEventListener('click', () => reset(Number(button.dataset.seed))));
+element('upgrade').addEventListener('click', () => {
+  if (upgraded) return;
+  const result = evaluateUpgrade(coins, config.price, config.rule);
+  coins = result.afterBalance;
+  upgraded = result.eligible;
+  refresh(result.feedback);
+});
+reset(100);
+</script></body></html>
