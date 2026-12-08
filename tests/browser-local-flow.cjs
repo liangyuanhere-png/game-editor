@@ -59,11 +59,25 @@ async function exercise(page, context, url, temp) {
   await page.locator('[data-name]').fill('苹果小屋');
   await page.locator('[data-click=next]').click();
   await button(currentGame(page),'开始游戏').click();
-  await button(page,'调整玩法').click();
-  await page.locator('.pw-tree [data-node=miss]').click();
+  await page.locator('.pw-playtools').getByRole('button',{name:/漏接上限/}).click();
+  assert.equal(await button(page,'调整玩法').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('.pw-tree [data-node=miss]').getAttribute('aria-pressed'),'true');
+  const graph = await page.locator('.pw-tree').boundingBox();
+  const inspector = await page.locator('.pw-inspector').boundingBox();
+  assert(graph && inspector && inspector.x >= graph.x + graph.width - 1,
+    'The node canvas and its inspector should share a horizontal workspace');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const missNode = page.locator('.pw-tree [data-node=miss]');
+  const resultNode = page.locator('.pw-tree [data-node=result]');
+  await missNode.press('ArrowRight');
+  assert.equal(await resultNode.getAttribute('aria-pressed'),'true');
+  assert(await resultNode.evaluate(node => node === document.activeElement));
+  await resultNode.press('ArrowLeft');
+  assert.equal(await missNode.getAttribute('aria-pressed'),'true');
   await page.locator('[name=missLimit]').fill('5');
   await button(page,'保存为新版本').click();
   await page.getByText('版本 2 · 可以试玩',{exact:true}).waitFor();
+  assert.match(await missNode.textContent(),/5 次/);
   await button(page,'制作记录').click();
   await page.getByText('版本历史',{exact:true}).click();
   await button(page,'试玩 v1').click();
@@ -114,7 +128,7 @@ async function exercise(page, context, url, temp) {
       ({server,url} = await serve(process.env.SITE_DIR));
     }
     browser = await chromium.launch({executablePath:process.env.CHROME_PATH,channel:process.env.EDITOR_BROWSER_CHANNEL});
-    const context = await browser.newContext({acceptDownloads:true});
+    const context = await browser.newContext({acceptDownloads:true,viewport:{width:960,height:600}});
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
     await exercise(page,context,url,temp);

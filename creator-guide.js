@@ -23,23 +23,122 @@ function officialLink(label,url) {
   return link;
 }
 
-function section(title) {
-  const card = el('section', null, 'cg-card');
-  card.append(el('h2', title));
-  return card;
+// Two static illustrations are drawn locally so the start page also works offline.
+function guideArtwork(kind) {
+  const art = el('div', null, 'cg-art cg-art-' + kind);
+  art.setAttribute('aria-hidden', 'true');
+  const canvas = el('canvas');
+  canvas.width = 880;
+  canvas.height = 352;
+  art.append(canvas);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return art;
+  ctx.scale(2, 2);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  function shape(path, fill, stroke, width = 2) {
+    const outline = new Path2D(path);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill(outline);
+    }
+    if (stroke) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = stroke;
+      ctx.stroke(outline);
+    }
+  }
+
+  if (kind === 'apple') {
+    // A shallow orchard silhouette leaves the trajectory and basket readable at card size.
+    shape('M0 169 Q48 137 105 153 T233 154 T354 136 T440 148 V176 H0Z', '#252424');
+    shape('M0 176 Q81 152 139 169 T291 161 T440 157 V176Z', '#32302d');
+    function apple(x, y, scale, angle) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.scale(scale, scale);
+      shape('M0 -12 C-11 -22 -29 -13 -25 4 C-22 18 -12 28 -4 25 Q0 23 5 25 C16 29 28 9 27 -2 C26 -15 13 -22 0 -12Z', '#d67b5c');
+      shape('M0 -12 Q2 -19 5 -24', null, '#be9674', 3);
+      shape('M3 -19 Q-12 -18 -13 -31 Q1 -32 3 -19Z', '#8f9d76');
+      shape('M-16 -5 Q-18 0 -17 4', null, '#f2c4a8', 2.5);
+      ctx.restore();
+    }
+    apple(160, 48, .77, -.3);
+    apple(264, 78, 1, .23);
+    ctx.setLineDash([3, 6]);
+    shape('M156 80 Q160 102 177 116 M263 114 L259 126', null, '#958573', 1.5);
+    ctx.setLineDash([]);
+    shape('M181 135 Q200 68 234 133', null, '#976f4e', 5);
+    const basket = 'M164 130 Q207 136 251 130 L242 160 Q209 167 175 159Z';
+    shape(basket, '#c59163');
+    ctx.save();
+    ctx.clip(new Path2D(basket));
+    for (let x = 145; x < 260; x += 11) {
+      shape('M' + x + ' 128 l17 39', null, '#b07b53', 3);
+      shape('M' + x + ' 128 l-14 40', null, '#dbad7e', 3);
+    }
+    ctx.restore();
+    shape('M163 128 Q207 134 251 128 L251 135 Q207 141 164 135Z', '#8c6449');
+  } else {
+    // Connected rule blocks echo the editor's visual rule canvas.
+    shape('M157 64 H182 C201 64 186 116 208 116 H220 M252 116 H265 C291 116 276 59 302 59 H312', null, '#879887', 2);
+    function block(x, y, path, tint, outline, symbol) {
+      ctx.save();
+      ctx.translate(x, y);
+      const tile = 'M-22 -17 Q-22 -21 -18 -21 H18 Q22 -21 22 -17 V17 Q22 21 18 21 H-18 Q-22 21 -22 17Z';
+      shape(tile, tint, outline, 1.5);
+      shape(path, null, symbol, 2);
+      ctx.restore();
+    }
+    block(135, 64, 'M-5 -8 L8 0 -5 8Z', '#292725', '#958273', '#d9bd9c');
+    block(235, 116, 'M-8 -5 H-2 M3 -5 H8 M-2 -8 V-2 M-8 5 H3 M6 5 H8 M3 2 V8', '#263028', '#718c76', '#b8ceba');
+    block(324, 59, 'M-6 9 V-9 Q-1 -12 3 -8 Q7 -5 10 -9 V1 Q6 5 2 1 Q-2 -2 -6 1', '#2c2825', '#9a8574', '#d5bfaa');
+    ctx.fillStyle = '#bccbb9';
+    for (const [x, y] of [[157,64], [213,116], [257,116], [302,59]]) {
+      ctx.beginPath();
+      ctx.arc(x, y, 2.8, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+  }
+  return art;
 }
 
-function sampleCard(api) {
-  const card = el('section',null,'cg-example');
-  const copy = el('div',null,'cg-example-copy');
-  copy.append(el('h2','接苹果'),el('p','左右移动篮子接住苹果。漏接三次，本局结束。'),
-    button('start','用接苹果开始 →',api.startExample,'btn primary'),
-    el('small','不用安装 AI，下一步可以改游戏规则。'));
-  const field = el('div',null,'cg-field');
-  field.setAttribute('aria-hidden','true');
-  field.append(el('span','🍎','cg-apple'),el('span','🧺','cg-basket'));
-  card.append(copy,field);
-  return card;
+function templateBrowser(api) {
+  const browser = el('div', null, 'cg-browser');
+  const list = el('section', null, 'cg-template-list');
+  list.append(el('h2', '创建方式', 'cg-panel-title'));
+  const preview = el('section', null, 'cg-preview');
+  const previewTitle = el('h2', null, 'cg-panel-title');
+  const viewport = el('div', null, 'cg-viewport');
+  const caption = el('p', null, 'cg-preview-caption');
+  preview.append(previewTitle, viewport, caption);
+
+  const choices = [
+    {kind:'apple', id:'start', label:'用接苹果开始', title:'接苹果', description:'移动篮子接住苹果，漏接三次结束。', action:api.startExample},
+    {kind:'rules', id:'idea', label:'写自己的玩法', title:'自定义玩法', description:'设定玩家操作和胜负条件。', action:api.startIdea},
+  ];
+  for (const choice of choices) {
+    const row = button(choice.id, choice.label, choice.action, 'cg-template-row');
+    const arrow = el('span', '→', 'cg-template-arrow');
+    arrow.setAttribute('aria-hidden', 'true');
+    row.append(arrow);
+    list.append(row);
+    function showPreview() {
+      if (row.dataset.preview === 'active') return;
+      const previous = list.querySelector('[data-preview=active]');
+      if (previous) delete previous.dataset.preview;
+      row.dataset.preview = 'active';
+      previewTitle.textContent = '预览 · ' + choice.title;
+      viewport.replaceChildren(guideArtwork(choice.kind));
+      caption.textContent = choice.description;
+    }
+    row.onpointerenter = showPreview;
+    row.onfocus = showPreview;
+    if (choice === choices[0]) showPreview();
+  }
+  browser.append(list, preview);
+  return browser;
 }
 
 function projectPrompt(project) {
@@ -56,42 +155,38 @@ export function renderCreatorGuide(root, project, api, sectionName) {
   const page = el('div', null, 'creator-guide');
   const version = project?.personal?.version;
   const header = el('header', null, 'cg-heading');
-  header.append(el('h1',project ? '继续制作游戏' : '做你的第一个游戏'),
-    el('p',project ? '从上次保存的地方继续。' : '先做一个能在浏览器里玩的小游戏，试玩后再调整。'));
+  header.append(el('h1', project ? '继续制作' : '新建游戏'));
   if (browserMode) {
-    const localNote = el('p','项目保存在当前浏览器，下次用同一浏览器打开这个链接即可继续。');
+    const localNote = el('p', '保存在此浏览器', 'cg-storage');
     header.append(localNote);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready.then(() => {
-        localNote.textContent = '项目保存在当前浏览器。已可离线使用，下次打开这个链接即可继续。';
+        localNote.textContent = '保存在此浏览器 · 已可离线使用';
+        localNote.dataset.offline = 'ready';
       }).catch(() => {});
     }
   }
   page.append(header);
   if (project) {
-    const current = section(project.name || '未命名游戏');
-    const playable = Boolean(version?.previewUrl);
-    current.append(el('p',playable ? '游戏已经可以玩了。试一局，再决定想改哪条规则。' :
-      version ? '游戏想法已保存。下一步可以把做好的网页游戏放进项目。' :
-      project.generated ? '打开项目，试试已有的游戏规则。' : '继续填写游戏想法，再做出第一个版本。'));
-    const actions = el('div',null,'btns');
-    actions.append(button('start','继续制作 →',api.startOrResume,'btn primary'));
-    if (version) actions.append(button('tasks','查看制作记录',api.openTasks));
-    current.append(actions);
+    const current = el('section', null, 'cg-current');
+    const copy = el('div', null, 'cg-current-copy');
+    const state = version?.previewUrl ? '可试玩' : version ? '待添加游戏代码' : project.generated ? '可试玩' : '草稿';
+    copy.append(el('h2', project.name || '未命名游戏'),
+      el('p', version ? 'v' + version.revision + ' · ' + state : state));
+    const actions = el('div', null, 'btns');
+    actions.append(button('start', '继续制作', api.startOrResume, 'btn primary'));
+    if (version) actions.append(button('tasks', '查看制作记录', api.openTasks));
+    copy.append(actions);
+    current.append(copy, guideArtwork(version?.kind === 'catch' ? 'apple' : 'rules'));
     page.append(current);
   } else {
-    page.append(sampleCard(api));
-    const custom = section('有自己的游戏想法？');
-    custom.classList.add('cg-own');
-    custom.append(el('p','写下玩家要做什么，以及怎样算赢或输。'),
-      button('idea','写自己的玩法 →',api.startIdea));
-    page.append(custom);
+    page.append(templateBrowser(api));
   }
 
   const ai = el('details',null,'cg-ai');
-  ai.append(el('summary','我想用 AI 帮忙'));
-  const intro = el('p','可以把游戏想法复制到自己常用的 AI，拿到网页代码后粘贴回项目。');
-  const chat = button('chat',version ? '回项目添加游戏代码' : '先写下游戏想法',
+  ai.append(el('summary','用 AI 帮忙'));
+  const intro = el('p','将玩法发给常用的 AI，再把生成的单文件 HTML 粘贴回项目。');
+  const chat = button('chat',version ? '回项目添加游戏代码' : '编辑游戏想法',
     version ? api.openImport : project ? api.startOrResume : api.startIdea);
   ai.append(intro,chat);
   page.append(ai);
@@ -114,7 +209,7 @@ export function renderCreatorGuide(root, project, api, sectionName) {
   const feedback = el('p', null, 'cg-feedback');
   feedback.dataset.guideFeedback = '';
   feedback.setAttribute('role','status');
-  advanced.append(el('p','选择你想连接的工具，查看对应的设置。'),mode,pane,feedback);
+  advanced.append(mode,pane,feedback);
 
   let active = '', connection = null, busy = false, readError = '', draft = '', requestId = 0;
   const prompt = projectPrompt(project);
@@ -147,11 +242,10 @@ export function renderCreatorGuide(root, project, api, sectionName) {
     if (!connection) status.textContent = readError || '正在读取本机连接设置…';
     else if (connection.lastCodexAccess) status.textContent = '最近一次工具访问 · ' + new Date(connection.lastCodexAccess).toLocaleString();
     else status.textContent = '本次启动后还没有外部工具访问记录。';
-    pane.append(el('p','如果你使用 Codex 命令行，在运行编辑器的电脑上打开终端，粘贴并运行这条命令。'),
+    pane.append(el('p','在运行编辑器的电脑上执行注册命令。'),
       copyBlock('注册命令',connection?.codexCommand,'guideCommand','copy-command','连接个人版服务后显示本机命令。'),
-      el('p','新开一个 Codex 对话，粘贴下面的项目提示，让它读取你的想法并保存游戏。'),
-      copyBlock('项目提示',prompt,'guidePrompt','copy-prompt','先创建游戏，或从项目库打开已有游戏。'),
-      el('p','Codex 保存后，回到项目刷新版本并试玩。'));
+      el('p','在新的 Codex 对话中发送项目提示。'),
+      copyBlock('项目提示',prompt,'guidePrompt','copy-prompt','创建或打开项目后可复制提示。'));
     const line = el('div',null,'cg-connection');
     const refresh = button('refresh-connection','刷新连接记录',() => requestConnection());
     refresh.disabled = busy;
@@ -196,10 +290,7 @@ export function renderCreatorGuide(root, project, api, sectionName) {
     const label = el('label','本地模型','cg-model');
     label.append(select);
     controls.append(save,reload);
-    const next = '自定义游戏保存想法后，可以在项目里选择用这个模型制作。';
-    pane.append(status,label,controls,
-      el('p',model ? '当前模型 · ' + model : connection ? '尚未选择模型。' : '等待个人版服务返回当前模型。'),
-      el('p','此设置在当前编辑器服务进程内生效，重启服务后需重新确认。' + next));
+    pane.append(status,label,controls,el('p','模型设置仅在本次编辑器服务运行期间生效。'));
   }
 
   function render() {

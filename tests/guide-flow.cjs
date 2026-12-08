@@ -38,9 +38,9 @@ async function openConnections(page) {
   await page.locator('.cg-direct > summary').click();
 }
 
-async function realProject(browser, origin, mobile) {
-  const ctx = await browser.newContext(mobile ? {
-    viewport:{width:390, height:844}, deviceScaleFactor:2, hasTouch:true, isMobile:true,
+async function realProject(browser, origin, touch) {
+  const ctx = await browser.newContext(touch ? {
+    viewport:{width:960, height:600}, deviceScaleFactor:2, hasTouch:true, isMobile:true,
   } : {viewport:{width:1280, height:900}});
   try {
     const page = await ctx.newPage();
@@ -56,10 +56,10 @@ async function realProject(browser, origin, mobile) {
     assert(!await action(page, 'codex').isVisible());
     assert(!await action(page, 'ollama').isVisible());
     await fit(page);
-    await action(page, mobile ? 'idea' : 'start').click();
+    await action(page, touch ? 'idea' : 'start').click();
     const ideaInput = page.locator('[data-key=gameplay]');
-    const name = mobile ? '灯塔光束' : '接苹果测试';
-    if (mobile) {
+    const name = touch ? '灯塔光束' : '接苹果测试';
+    if (touch) {
       assert.equal(await ideaInput.inputValue(), '');
       await ideaInput.fill('旋转镜片，引导光束照亮灯塔后结束');
     } else {
@@ -73,11 +73,11 @@ async function realProject(browser, origin, mobile) {
     ]);
     assert(creation.ok());
     const first = await creation.json();
-    assert.equal(first.kind, mobile ? 'pending' : 'catch');
+    assert.equal(first.kind, touch ? 'pending' : 'catch');
     await page.getByRole('heading', {name, exact:true}).waitFor();
     const projectPath = '/api/personal/projects/' + first.id;
     let version = first;
-    if (mobile) {
+    if (touch) {
       const request = await page.getByLabel('完整游戏需求').inputValue();
       assert(request.includes(idea));
       assert(!request.includes('game-editor-personal'));
@@ -187,7 +187,7 @@ async function modelSelection(browser, origin, realSettings) {
     const settings = await realProject(browser, origin, false);
     await realProject(browser, origin, true);
     await modelSelection(browser, origin, settings);
-    console.log('通过 · 桌面示例、手机导入与试玩、无 AI 默认路径、按需连接 Codex 和选择 Ollama 模型');
+    console.log('通过 · 桌面示例、横屏触控导入与试玩、无 AI 默认路径、按需连接 Codex 和选择 Ollama 模型');
   } finally {
     if (browser) await browser.close();
     if (child.pid && child.exitCode === null && child.signalCode === null) {

@@ -77,9 +77,8 @@ function render() {
   if (next) action('打开下一项 · ' + next.label + ' ↗',()=>check(true));
   if (canProbe) action('重新检测',()=>check(false));
   state.textContent = left.length
-    ? '还有 ' + left.length + ' 项待准备。打开官方资料并按说明完成，再返回这张清单。' +
-      (canProbe ? '安装工具后点「重新检测」。' : '逐项勾选你已经完成的准备。')
-    : '准备清单已就绪。请回到编辑器标签页继续做游戏。可以导出的文件会显示在游戏的下载页面。';
+    ? '还有 ' + left.length + ' 项待准备。' + (canProbe ? '安装后可重新检测。' : '')
+    : '准备清单已就绪，可以返回编辑器。';
   if (!storageAvailable) state.textContent += ' 浏览器存储不可用，跨页面的点击进度无法保存。';
 }
 

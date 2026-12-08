@@ -11,6 +11,7 @@ import {renderCreatorGuide} from './creator-guide.js';
 const root = document.querySelector('#app');
 const status = document.querySelector('#saveState');
 const dialog = document.querySelector('#dialog');
+const navProject = document.querySelector('#nav-project');
 // Keep the original storage namespaces so existing local projects and downloads remain available.
 const projectKey = storagePrefix + 'qigou.v1.project.';
 const templateKey = storagePrefix + 'qigou.v1.template.';
@@ -111,7 +112,7 @@ function save(){
     if(localStorage.getItem(projectKey+project.id)!==savedRaw) throw new Error('项目已在其他标签页更改。请先从项目库重新打开。');
     project.updated=new Date().toISOString();
     const raw=JSON.stringify(project);localStorage.setItem(projectKey+project.id,raw);savedRaw=raw;
-    status.textContent='已保存到本机';status.dataset.error='false';updateNav();return true;
+    status.textContent='已保存';status.dataset.error='false';updateNav();return true;
   }catch(e){
     status.textContent='保存失败';status.dataset.error='true';notify(e.name==='QuotaExceededError'?'浏览器存储空间不足。请缩小参考图后再次保存。':e.message);return false;
   }
@@ -128,7 +129,7 @@ function fresh(entry='blank',template=null){
     }
   }
   if(template)project.pendingTemplate=template;
-  savedRaw=null;status.textContent='本机草稿';status.dataset.error='false';navigate('setup');
+  savedRaw=null;status.textContent='草稿';status.dataset.error='false';navigate('setup');
 }
 function loadProject(id){
   const raw=localStorage.getItem(projectKey+id);
@@ -136,7 +137,7 @@ function loadProject(id){
   const loaded=JSON.parse(raw);
   deliveryTarget='';
   savedRaw=raw;project=loaded;normalizeTargets(project);
-  status.textContent='已保存到本机';status.dataset.error='false';return true;
+  status.textContent='已保存';status.dataset.error='false';return true;
 }
 function openProject(p){
   if(loadProject(p.id))api.startOrResume();
@@ -145,11 +146,18 @@ function ready(){
   return Boolean(project?.generated && setupReady(project));
 }
 function updateNav(){
+  const inProject = Boolean(project && !['projects','guide'].includes(view));
+  status.hidden = !inProject && status.dataset.error !== 'true';
+  navProject.hidden = !inProject;
+  navProject.textContent = inProject ? project.name?.trim() || '未命名项目' : '';
+  navProject.title = navProject.textContent;
   document.querySelectorAll('[data-nav]').forEach(b=>{
     b.disabled=(!project && b.dataset.nav==='setup') || (['work','delivery'].includes(b.dataset.nav) && !ready());
-    b.hidden=b.disabled || (['projects','guide'].includes(view) && ['setup','work','delivery'].includes(b.dataset.nav));
-    b.title=b.disabled ? (b.dataset.nav==='setup'?'先创建或打开一个项目':'完成创作简报后可用') : '';
-    if(b.dataset.nav===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+    b.title=b.disabled ? (project ? '完成游戏想法后可用' : '打开项目后可用') : b.textContent.trim();
+    if(b.dataset.nav===view){
+      b.setAttribute('aria-current','page');
+      document.title = [b.title,navProject.textContent,'game sandbox'].filter(Boolean).join(' · ');
+    }else b.removeAttribute('aria-current');
   });
 }
 function navigate(to, workTab, fromHistory=false){
@@ -252,15 +260,17 @@ function applyTemplate(id){
   project.lineage??=[];project.lineage.push({id,version:t.version,name:t.name,scope:t.scope,at:new Date().toISOString()});
   delete project.pendingTemplate;return save();
 }
-function libraryItem(icon, title, description, meta, open) {
-  const row=el('article',undefined,'library-card');
+function itemIcon(icon) {
   const marker=el('span',undefined,'item-icon');
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('class','ui-icon');svg.setAttribute('aria-hidden','true');
   const use=document.createElementNS(svg.namespaceURI,'use');use.setAttribute('href','#'+icon);
-  svg.append(use);marker.append(svg);
+  svg.append(use);marker.append(svg);return marker;
+}
+function libraryItem(icon, title, description, meta, open) {
+  const row=el('article',undefined,'library-card');
   const details=el('div');details.append(el('h3',title),el('p',description));
-  row.append(marker,details,el('span',meta,'mini meta'),open);
+  row.append(itemIcon(icon),details,el('span',meta,'mini meta'),open);
   return row;
 }
 function renderLibrary(){
@@ -269,9 +279,15 @@ function renderLibrary(){
     project=null;savedRaw=null;status.textContent='';navigate('guide');
   },true));
   top.append(el('h1','项目库'),actions);box.append(top);
-  const section=(title)=>{const s=el('section',undefined,'library-section');const cards=el('div',undefined,'cards');s.append(el('h2',title),cards);box.append(s);return cards;};
-  const projects=section('最近项目');
-  for(const p of all(projectKey)){
+  if(browserMode) box.append(el('p','项目保存在此浏览器。','mini'));
+  const collections=el('div',undefined,'library-collections');box.append(collections);
+  function section(title,count){
+    const group=el('section',undefined,'library-section'), heading=el('h2',title), cards=el('div',undefined,'cards');
+    heading.append(el('span',String(count),'item-count'));group.append(heading,cards);collections.append(group);return cards;
+  }
+  const savedProjects=all(projectKey), reusable=api.templates;
+  const projects=section('最近项目',savedProjects.length);
+  for(const p of savedProjects){
     normalizeTargets(p);
     const info=(p.personal?.version?.kind==='pending'?'等待添加游戏代码':p.generated?'可以试玩':'草稿')+' · '+(targetSummary(p.targets)||'尚未选择平台');
     const updated=p.updated?new Date(p.updated).toLocaleDateString('zh-CN'):'';
@@ -290,9 +306,11 @@ function renderLibrary(){
     }),button('打开项目',()=>openProject(p)));
     projects.append(libraryItem('folder-icon',p.name?.trim() || '未命名项目',info,updated,rowActions));
   }
-  if(!projects.children.length)projects.append(el('div','已保存的项目将在这里显示。','empty'));
-  const templates=section('可复用模板');
-  for(const t of api.templates){
+  if(!projects.children.length){
+    const empty=el('div',undefined,'empty');empty.append(itemIcon('folder-icon'),'暂无项目');projects.append(empty);
+  }
+  const templates=section('可复用模板',reusable.length);
+  for(const t of reusable){
     const scope=t.personal ? (t.scope==='ui'?'结算 UI':'接物玩法') : scopes[t.scope];
     const description=[scope,t.sourceName,targetSummary(t.suggestedTargets)].filter(Boolean).join(' · ');
     templates.append(libraryItem('work-icon',t.name,description,'v'+t.version,button('使用模板',()=>fresh('template',t.id))));
@@ -394,7 +412,6 @@ function logTest(record){
 function logReceipt(record){
   if(!PLATFORMS[record.target]?.adapter) return;
   modal('登记外部发布回执 · '+channelName(record.target)+' '+record.version,f=>{
-    f.append(el('p','在目标平台完成发布后，可在这里关联该构建的公开入口或版本回执。'));
     field(f,'平台版本、回执编号或公开入口','evidence',null,record.receipt?.evidence||'');
   },data=>{
     const evidence=data.get('evidence').trim();if(!evidence)return false;
@@ -404,11 +421,11 @@ function logReceipt(record){
 function renderDelivery(){
   root.replaceChildren();
   const box=el('div',undefined,'ship'),top=el('div',undefined,'page-title');
-  top.append(el('h1','下载游戏'),button('返回制作与试玩',()=>navigate('work')));box.append(top,el('p',project.name));
+  top.append(el('h1','下载游戏'));box.append(top,el('p',project.name));
   const cards=el('div',undefined,'cards');
   const ids=[...new Set([...project.targets,...(project.builds||[]).map(r=>r.target)])];
   const connected=project.targets.filter(id=>deliveryAdapter(project,id)).length;
-  if(ids.length>1) box.append(el('p',`已选 ${project.targets.length} 个平台，其中 ${connected} 个支持下载游戏文件。`,'mini'));
+  if(ids.length>1) box.append(el('p',`${project.targets.length} 个目标平台 · ${connected} 个支持下载`,'mini'));
   let displayed=ids;
   if(ids.length>4) {
     if(!ids.includes(deliveryTarget)) deliveryTarget=ids[0];
@@ -426,7 +443,11 @@ function renderDelivery(){
     const current=project.targets.includes(target);
     const platform=PLATFORMS[target] || {};
     const s=el('section',undefined,'ship-card'),header=el('div',undefined,'cardtop');
-    header.append(el('h2',channelName(target)));if(!current)header.append(el('span','以前选过的平台','chip'));s.append(header);
+    const controls=el('div',undefined,'ship-actions');
+    const title=el('div');title.append(el('h2',channelName(target)));
+    header.append(itemIcon('ship-icon'),title);
+    if(!current)title.append(el('span','以前选过的平台','mini'));
+    const strip=el('div',undefined,'ship-strip');strip.append(header,controls);s.append(strip);
     const info=el('dl',undefined,'ship-platform');
     for(const [term,description] of [
       ['开发工具',platform.pipeline],['游戏文件',platform.output],
@@ -444,14 +465,14 @@ function renderDelivery(){
       const pending=project.brief.loop==='free' && !project.personal.version.previewUrl;
       const web=platform.adapter==='web';
       if(pending){
-        s.append(el('p','先把游戏做成可以试玩的版本，就能下载。'),button('继续制作',()=>navigate('work'),true));
+        title.append(el('p','添加可试玩的版本后即可下载。'));controls.append(button('继续制作',()=>navigate('work'),true));
       }else{
         const b=button(busy.has(project.id+target)?'正在准备文件…':web?'下载网页游戏（ZIP）':'下载 Roblox 工程',()=>build(target),true);
-        b.disabled=busy.has(project.id+target);s.append(el('p',web?'下载后解压，双击 index.html 就能玩。':'下载后用 Roblox Studio 打开工程，点 Play 试玩。'),b);
+        b.disabled=busy.has(project.id+target);title.append(el('p',web?'解压后打开 index.html 即可游玩。':'在 Roblox Studio 打开工程，点 Play 试玩。'));controls.append(b);
       }
     }else if(current){
       if(project.adapters?.[target]==='plan' && platform.adapter) {
-        s.append(button('更改平台设置',()=>{project.setupStep=1;navigate('setup');}));
+        controls.append(button('更改平台设置',()=>{project.setupStep=1;navigate('setup');}));
       } else {
         const links=el('div',undefined,'btns');
         const next=el('a','打开开发工具资料 ↗','btn'),list=el('a','查看准备清单 ↗','btn');
@@ -461,9 +482,9 @@ function renderDelivery(){
           link.href=installLink(target,project.id,link===list);
           link.target='_blank';link.rel='noopener noreferrer';links.append(link);
         }
-        s.append(el('p','这款游戏暂时不能导出到 '+channelName(target)+'。'));
-        if(!connected)s.append(button('选择可下载的网页平台',()=>{project.setupStep=1;navigate('setup');}));
-        s.append(links);
+        title.append(el('p','这款游戏暂时不能导出到 '+channelName(target)+'。'));
+        if(!connected)controls.append(button('选择可下载的网页平台',()=>{project.setupStep=1;navigate('setup');}));
+        controls.append(links);
       }
     }
     const records=(project.builds||[]).filter(b=>b.target===target).reverse();
@@ -477,11 +498,10 @@ function renderDelivery(){
         actions.append(button('重新下载',()=>downloadStored(r)),button('记录验证',()=>logTest(r)));
         if(platform.adapter)actions.append(button('登记发布回执',()=>logReceipt(r)));
         detail.append(actions);
-        if(!r.tests.length)detail.append(el('p','运行验证待记录','mini'));
         for(const t of r.tests){
           const row=el('div',undefined,'record');row.append(el('strong',t.result+' · '+t.env+' · '+t.input),el('p',t.evidence),el('span',new Date(t.at).toLocaleString()+' · 手工记录','mini'));detail.append(row);
         }
-        detail.append(el('p',r.receipt?'已登记发布回执 · '+r.receipt.evidence:'发布回执待登记','mini'));
+        if(r.receipt)detail.append(el('p','已登记发布回执 · '+r.receipt.evidence,'mini'));
       }
       s.append(detail);
     }
@@ -496,20 +516,19 @@ function openEditor() {
   try {
     existing = all(projectKey);
   } catch {
-    root.replaceChildren(el('h1','请允许保存站点数据'),
+    const message=el('section',undefined,'lib');
+    message.append(el('h1','请允许保存站点数据'),
       el('p','编辑器需要在这个浏览器里保存游戏。允许此网站使用本机存储后，刷新页面即可开始。'),
       button('刷新页面',() => location.reload()));
+    root.replaceChildren(message);
     return;
   }
   if (location.hash === '#guide') {
-    status.textContent = browserMode ? '浏览器本地版' : '个人版';
     if (history.state?.projectId) loadProject(history.state.projectId);
     navigate('guide');
   } else if (existing.length) {
-    status.textContent = '本机项目库';
     navigate('projects');
   } else {
-    if (browserMode) status.textContent = '浏览器本地版';
     navigate('guide');
   }
 }

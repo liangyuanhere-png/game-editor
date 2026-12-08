@@ -1,6 +1,6 @@
 import {browserMode} from './editor-service.js';
 import {PLATFORMS} from './platforms.js';
-import {productionPlan} from './production-plan.js';
+import {deliveryAdapter, productionPlan} from './production-plan.js';
 import {installLink} from './install-resources.js';
 import {mountResearch} from './personal-research.js';
 const LANGUAGES = {auto:'按平台推荐', js:'JavaScript', luau:'Luau'};
@@ -73,7 +73,7 @@ export function renderSetup(root, project, api) {
   function field(key,label,placeholder='',opts={}){
     const text=b()[key] || '';
     const src=b().sources?.[key] !== '用户填写' && b().sources?.[key];
-    const control=opts.multi ? `<textarea data-key="${key}" rows="${opts.rows || 2}" placeholder="${esc(placeholder)}">${esc(text)}</textarea>` :
+    const control=opts.multi ? `<textarea data-key="${key}" rows="${opts.rows || 2}" ${opts.required?'required':''} placeholder="${esc(placeholder)}">${esc(text)}</textarea>` :
       `<input data-key="${key}" value="${esc(text)}" placeholder="${esc(placeholder)}">`;
     return `<label class="su-field"><span>${label}${src ? `<small class="su-origin">${esc(src)}</small>`:''}</span>${control}</label>`;
   }
@@ -96,7 +96,6 @@ export function renderSetup(root, project, api) {
   }
   function catalog() {
     const tokens=search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    let total=0;
     const body=groupNames.map(group=>{
       const ids=groups.get(group).filter(id=>{
         const p=PLATFORMS[id];
@@ -105,13 +104,12 @@ export function renderSetup(root, project, api) {
         return tokens.every(word=>terms.includes(word));
       });
       if(!ids.length)return '';
-      total+=ids.length;
       const filtered=tokens.length>0 || Boolean(category);
       const open=filtered || expandedGroups.has(group);
       return `<section class="su-category"><button class="su-group" data-group="${esc(group)}" aria-expanded="${open}" ${filtered?'disabled':''}><i aria-hidden="true"></i><span>${esc(group)}</span><small>${ids.length}</small></button>
         ${open?ids.map(platformRow).join(''):''}</section>`;
     }).join('');
-    return body || '<p class="su-empty" role="status">未找到匹配的平台，可更改关键词或分类。</p>';
+    return body || '<p class="su-empty" role="status">未找到匹配的平台，试试其他关键词。</p>';
   }
   function summary() {
     const current=project.targets;
@@ -122,8 +120,8 @@ export function renderSetup(root, project, api) {
     }
     const pending=current.filter(id=>!PLATFORMS[id]?.adapter).length;
     return `<aside><div class="su-plan"><h3>已选平台 <small>${current.length}</small></h3>
-      <div class="su-chips">${chips(current)}</div>
-      ${pending?`<p class="su-pending">有 ${pending} 个平台暂时只能记录在计划里。想下载可玩的网页游戏，可以同时勾选 itch.io。</p>`:''}
+      ${current.length ? `<div class="su-chips">${chips(current)}</div>` : '<p class="su-empty-plan">请选择至少一个平台。</p>'}
+      ${pending?`<p class="su-pending">其中 ${pending} 个平台仅支持制作计划。</p>`:''}
       ${current.length?`<details class="su-tests" ${summaryExpanded?'open':''}><summary>验证要求</summary><ul>${current.map(id=>`<li><strong>${esc(tName(id))}</strong> ${esc(PLATFORMS[id]?.test || '待核对')}</li>`).join('')}</ul></details>`:''}
       </div></aside>`;
   }
@@ -137,15 +135,15 @@ export function renderSetup(root, project, api) {
       </div>`;
   }
   function renderPlatforms() {
-    const quick = (id,title,caption) => `<button class="su-quick" data-quick-target="${id}" aria-pressed="${project.targets.includes(id)}"><span><strong>${title}</strong><small>${caption}</small></span><i aria-hidden="true"></i></button>`;
+    const quick = (id,title,caption) => `<button class="su-quick" data-quick-target="${id}" aria-pressed="${project.targets.includes(id)}"><span class="su-platform-mark" aria-hidden="true"></span><span class="su-choice-label"><strong>${title}</strong><small>${caption}</small></span><i class="su-check" aria-hidden="true"></i></button>`;
     return `<div class="su-grid su-platform-grid"><div class="su-main">
-      <div class="su-quick-options">${quick('itch','网页游戏 · itch.io','在浏览器里试玩，做完可以下载网页游戏。')}${quick('roblox','Roblox','设备升级模板可导出到 Studio，其他玩法先记入计划。')}</div>
+      <div class="su-quick-options">${quick('itch','网页游戏 · itch.io','HTML5 游戏包（ZIP）')}${quick('roblox','Roblox','设备升级模板可导出 Studio 工程')}</div>
       <div class="su-library-head"><button class="su-fold" data-click="catalog" aria-expanded="${!catalogCollapsed}" aria-controls="su-browser">${catalogCollapsed?'浏览所有平台':'收起平台目录'}</button></div>
-      <div id="su-browser" ${catalogCollapsed?'hidden':''}><div class="su-tools"><label class="su-search"><i aria-hidden="true"></i><input data-action="search" type="search" aria-label="搜索发布平台" value="${esc(search)}" placeholder="输入平台名，如 Steam"></label>
+      <div id="su-browser" ${catalogCollapsed?'hidden':''}><div class="su-tools"><label class="su-search"><i aria-hidden="true"></i><input data-action="search" type="search" aria-label="搜索发布平台" value="${esc(search)}" placeholder="搜索平台或工具"></label>
       <select data-action="category" aria-label="筛选平台分类"><option value="">全部分类</option>${categories.map(g=>`<option value="${esc(g)}" ${g===category?'selected':''}>${esc(g)}</option>`).join('')}</select></div>
       <div class="su-columns"><span>发布平台</span><span>选择</span></div>
       <div class="su-catalog">${catalog()}</div></div></div>
-      <div class="su-selection">${summary()}<details class="su-advanced-platforms" ${advancedOpen || conflicts(project).length?'open':''}><summary>编程语言（可选）</summary>${compatibility()}</details></div></div>`;
+      <div class="su-selection">${summary()}<details class="su-advanced-platforms" ${advancedOpen || conflicts(project).length?'open':''}><summary>编程语言</summary>${compatibility()}</details></div></div>`;
   }
   function templateBox(){
     const ts=api.templates || [];
@@ -175,33 +173,33 @@ export function renderSetup(root, project, api) {
         <dt>平台绑定</dt><dd><details><summary>查看 ${project.targets.length} 项目标与验证要求</summary><ul>${project.targets.map(id=>`<li><b>${esc(tName(id))}</b> · ${esc(PLATFORMS[id]?.pipeline || '待适配')}。 ${esc(PLATFORMS[id]?.test || '待核对')}</li>`).join('')}</ul></details></dd></dl>
         ${project.work?.styleLocked?'<p>本项目已锁定手工样式。</p>':''}</div>`;
     }
-    return `<div class="su-templates"><label class="su-field"><span>套用模板</span><select data-action="template"><option value="">选择模板</option>${ts.map(t=>`<option value="${esc(t.id)}" ${chosenTemplate===t.id?'selected':''}>${esc(t.name)} · v${esc(t.version || 1)}</option>`).join('')}</select></label>
+    return `<div class="su-templates"><label class="su-field"><span>模板名称</span><select data-action="template"><option value="">选择模板</option>${ts.map(t=>`<option value="${esc(t.id)}" ${chosenTemplate===t.id?'selected':''}>${esc(t.name)} · v${esc(t.version || 1)}</option>`).join('')}</select></label>
       ${preview}<button data-click="apply-template" ${template?'':'disabled'}>应用所选模板</button>
       ${project.lineage?.length?`<p class="su-meta">已采用 · ${project.lineage.map(t=>esc(t.name)+' v'+esc(t.version)).join('、')}</p>`:''}</div>`;
+  }
+  function targetPlan(){
+    return productionPlan(project).map(item=>{
+      if(b().loop!=='upgrade' || deliveryAdapter(project,item.id)!=='roblox')return item;
+      const platform=PLATFORMS[item.id];
+      return {...item, exporter:platform.output, capability:platform.output,
+        acceptance:b().platformAcceptance?.[item.id]?.trim() || platform.test};
+    });
   }
   function renderBrief(){
     const info=b();
     const templatePicker=`<details class="su-option" ${templateOpen?'open':''}><summary>套用模板</summary>${templateBox()}</details>`;
-    const names=project.targets.map(tName);
-    const label=names.length>2 ? names.slice(0,2).join('、')+` 等 ${names.length} 个平台` : names.join('、');
-    const planned=project.targets.filter(id=>project.adapters[id]==='plan' || !(b().loop==='upgrade' ? PLATFORMS[id]?.adapter : PLATFORMS[id]?.adapter==='web'));
-    return `<div class="su-brief-card">
-      <div class="su-brief-targets"><span title="${esc(names.join('、'))}">${project.targets.length===1 && project.targets[0]==='itch'?'网页游戏 · itch.io':esc(label)}</span><button data-click="first">更改平台</button></div>
-      ${project.entry==='template'?templatePicker:''}
-      <div class="su-essential"><label class="su-field"><span>游戏名称</span><input data-name maxlength="160" value="${esc(project.name)}" placeholder="给游戏起个名字" autocomplete="off"></label>
-      ${field('gameplay','玩家要做什么？','例如：用篮子接苹果，漏接三次就结束。',{multi:true,rows:3})}</div>
-      ${planned.length?`<p class="su-capability-note">${esc(planned.map(tName).join('、'))} 暂时只能保存为这款游戏的发布计划。${planned.length===names.length?'想下载可玩的网页版本，可以在「更改平台」中勾选 itch.io。':''}</p>`:''}
-      <details class="su-extras" ${extrasOpen?'open':''}><summary>更多选项与模板</summary>
+    const delivery=targetPlan();
+    return `<div class="su-brief-grid"><div class="su-brief-card">
+      <div class="su-essential"><label class="su-field"><span>游戏名称</span><input data-name maxlength="160" value="${esc(project.name)}" placeholder="例如，果园接苹果" required autocomplete="off"></label>
+      ${field('gameplay','核心玩法','例：左右移动篮子接住苹果，漏接三次后结束。',{multi:true,rows:7,required:true})}</div>
+      <details class="su-extras" ${extrasOpen?'open':''}><summary>更多设置</summary>
       <div class="su-extra-sections">
-      ${!project.generated && b().loop!=='upgrade'?'<div class="su-alt-template"><button data-click="upgrade">使用设备升级模板</button><p>把当前想法放进固定的金币升级玩法中。</p></div>':''}
+      ${!project.generated && b().loop!=='upgrade'?'<div class="su-alt-template"><button data-click="upgrade">使用金币升级玩法模板</button></div>':''}
       <div data-research></div>
-      <section class="su-production"><h2>各平台可以导出什么</h2>
-      ${productionPlan(project).map(p=>`<details><summary><strong>${esc(p.name)}</strong><span>${esc(p.capability)}</span></summary><p>${esc(p.inputs)}</p><p data-plan-acceptance="${esc(p.id)}">${esc(p.acceptance)}</p></details>`).join('')}</section>
       <section><h2>游戏设定</h2>
       <div class="su-fields">${field('genre','游戏类型')}${field('theme','题材')}${field('style','视觉风格')}${field('goal','项目目标')}</div>
       ${field('original','创作原文','',{multi:true})}
-      ${project.entry==='template'?'':templatePicker}
-      </section><section><div class="su-bar"><h2>开始、操作与结束条件</h2>${browserMode?'':`<button data-click="ai" ${aiPending?'disabled':''}>${aiPending?'正在整理…':'用 Ollama 生成建议'}</button>`}</div>
+      </section><section><div class="su-bar"><h2>玩法规则</h2>${browserMode?'':`<button data-click="ai" ${aiPending?'disabled':''}>${aiPending?'正在整理…':'用 Ollama 生成建议'}</button>`}</div>
       <div class="su-fields">${Object.entries(GOAL_FIELDS).map(([key,label])=>field(key,label,'',{multi:true})).join('')}</div>
       ${suggestion ? `<div class="su-candidate"><h3>AI 建议 · 待确认</h3><dl>${Object.entries(GOAL_FIELDS).map(([k,v])=>`<dt>${v}</dt><dd>${esc(suggestion[k])}</dd>`).join('')}</dl><button data-click="accept-ai">采用四项建议</button> <button data-click="reject-ai">舍弃建议</button></div>`:''}
       <div class="su-acceptance"><label class="su-field"><span>逐平台验收</span><select data-action="acceptance">${project.targets.map(id=>`<option value="${esc(id)}" ${id===acceptanceId?'selected':''}>${esc(tName(id))}</option>`).join('')}</select></label>
@@ -211,7 +209,12 @@ export function renderSetup(root, project, api) {
       <label class="su-field"><span>参考图</span><input data-action="image" type="file" accept="image/png,image/jpeg,image/webp"></label><small role="status" class="su-image-status"></small>
       ${/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(info.imageData || '')?`<div class="su-img"><img src="${esc(info.imageData)}" alt="项目参考图"><button data-click="remove-image">移除参考图</button></div>`:''}
       ${field('imageNote','图片用途','',{multi:true})}</section>
-      </div></details></div>`;
+      </div></details></div><aside class="su-properties">
+      <div class="su-property-head"><h2>发布平台</h2><button data-click="first">更改平台</button></div>
+      <section class="su-production" aria-label="各平台交付格式">
+      ${delivery.map(p=>`<details><summary><strong>${esc(p.name)}</strong><span>${esc(p.capability)}</span></summary><p>${esc(p.inputs)}</p><p data-plan-acceptance="${esc(p.id)}">${esc(p.acceptance)}</p></details>`).join('')}</section>
+      ${delivery.length && delivery.every(p=>!p.exporter)?'<p class="su-capability-note">添加 itch.io 可导出网页版本。</p>':''}
+      ${templatePicker}</aside></div>`;
   }
   function updateNext(){
     const btn=view.querySelector('[data-click=next]');
@@ -223,8 +226,7 @@ export function renderSetup(root, project, api) {
     const templateButton=view.querySelector('[data-click=upgrade]');
     if(templateButton)templateButton.disabled=!ready;
     const hint=view.querySelector('.su-hint');
-    if(project.setupStep===1) hint.textContent = !project.targets.length?'先勾选一个平台，也可以多选。':conflicts(project).length?'在「编程语言」里选用平台推荐的语言。':'';
-    else hint.textContent = !project.name?.trim() ? '先给游戏起个名字。' : !b().gameplay?.trim() ? '写一句玩家的操作，就可以继续。' : '';
+    hint.textContent = project.setupStep===1 && conflicts(project).length ? '请处理平台的语言冲突。' : '';
   }
   function foldCatalog(collapsed){
     if(collapsed===catalogCollapsed)return;
@@ -247,10 +249,11 @@ export function renderSetup(root, project, api) {
     if(previousPanel && !catalogCollapsed)catalogScroll=previousPanel.scrollTop;
     const first=project.setupStep===1;
     if(!project.targets.includes(acceptanceId))acceptanceId=project.targets[0] || '';
-    view.innerHTML=`<div class="su-wrap ${first?'su-compact':'su-brief'}"><div class="su-path"><button data-click="projects">项目库</button><span>/</span>${esc(title)}</div>
-      <div class="su-heading"><div><h1>${first?'想让玩家在哪里玩？':project.generated?'修改游戏想法':'写下你的游戏玩法'}</h1><p>${first?'第一次做游戏，可以先选网页游戏。以后还能更改。':project.generated?(project.personal?.version?.kind==='catch'?'这里保存游戏说明。要改变实际规则，请在「调整玩法」中修改。':project.personal?.version?.kind==='html'?'这里保存游戏说明。要改变游戏内容，请在试玩页更新游戏代码。':'保存想法后可以回到项目继续制作。'):project.entry==='example'?'可以直接用下面的玩法开始，也可以先改名字或漏接次数。':'写下玩家怎么操作，以及什么时候赢或输。之后可以继续修改。'}</p></div></div>
-      ${first?renderPlatforms():renderBrief()}
-      <footer class="su-actions"><span class="su-hint" aria-live="polite"></span><div><button data-click="draft">保存并回到项目库</button><button class="su-primary" data-click="next">${first?'下一步：写玩法':b().loop==='upgrade'?'打开设备升级工作台':'开始制作'} <span aria-hidden="true">→</span></button></div></footer></div>`;
+    const kind=project.personal?.version?.kind;
+    const revisionNote=first || !project.generated ? '' : kind==='catch' ? '玩法数值可在「调整玩法」中修改。' : kind==='html' ? '可在试玩页更新游戏代码。' : '';
+    view.innerHTML=`<div class="su-wrap ${first?'su-compact':'su-brief'}"><div class="su-path"><button data-click="projects">项目库</button><span aria-hidden="true">/</span>${esc(project.generated ? project.name || title : title)}</div>
+      <div class="su-heading"><div><h1>${first?'选择发布平台':'游戏想法'}</h1>${revisionNote?`<p>${revisionNote}</p>`:''}</div><div class="su-actions"><span class="su-hint" role="status"></span><button data-click="draft">保存并返回项目库</button><button class="su-primary" data-click="next">${first?'下一步':b().loop==='upgrade'?'打开设备升级工作台':'开始制作'} <span aria-hidden="true">→</span></button></div></div>
+      ${first?renderPlatforms():renderBrief()}</div>`;
     refreshResearch=first ? null : mountResearch(view.querySelector('[data-research]'),project,save);
     if(first && !catalogCollapsed)view.querySelector('.su-catalog').scrollTop=catalogScroll;
     updateNext();
@@ -258,6 +261,8 @@ export function renderSetup(root, project, api) {
   function goStep(n) {
     if(n===2 && !platformReady(project)) return;
     project.setupStep=n; save(); render(); view.scrollIntoView({block:'start'});
+    view.querySelector('h1').setAttribute('tabindex','-1');
+    view.querySelector('h1').focus({preventScroll:true});
   }
   view.addEventListener('input',e=>{
     const el=e.target;
@@ -273,7 +278,7 @@ export function renderSetup(root, project, api) {
     else if(el.matches('[data-name]')) project.name=el.value;
     else if(el.matches('[data-accept-target]')) {
       b().platformAcceptance ??= {}; b().platformAcceptance[el.dataset.acceptTarget]=el.value;
-      const plan=productionPlan(project).find(p=>p.id===el.dataset.acceptTarget);
+      const plan=targetPlan().find(p=>p.id===el.dataset.acceptTarget);
       view.querySelector(`[data-plan-acceptance="${CSS.escape(plan.id)}"]`).textContent=plan.acceptance;
     } else return;
     save(); updateNext();

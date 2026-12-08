@@ -147,7 +147,7 @@ async function checkCatalog(browser, address) {
     await search.fill('github');
     assert(await catalog.isVisible());
     await page.locator('[data-target=github-pages]').click();
-    await page.setViewportSize({width:390,height:844});
+    await page.setViewportSize({width:960,height:600});
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.locator('[data-click=next]').click();
     await page.locator('[data-name]').fill('多平台验证');

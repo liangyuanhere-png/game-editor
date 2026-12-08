@@ -29,27 +29,14 @@ function configText(key, value) {
   return key === 'input' ? inputNames[value] : String(value);
 }
 
-function object(id, group, name, value, dependsOn, x, y) {
-  return {id, group, name, value, dependsOn, x, y};
-}
-
-function objects(project, version) {
-  const brief = project.brief;
-  if (version.kind !== 'catch') {
-    return [
-      object('brief','玩法','玩法简报',brief.gameplay,[],18,50),
-      object('source','实现','HTML 入口',version.kind === 'html' ? 'index.html' : '等待写入游戏源码',['brief'],50,50),
-      object('preview','交付','网页试玩',version.previewUrl ? '已生成版本 v' + version.revision : '等待可玩版本',['source'],82,50),
-    ];
-  }
-  const c = version.config;
+function catchNodes(c) {
   return [
-    object('input','输入','移动方式',inputNames[c.input],[],18,26),
-    object('asset','美术',c.itemName + '外观',c.itemIcon + ' ' + c.itemName,[],18,74),
-    object('score','玩法','接取计分','每接到一个' + c.itemName + '，得 1 分',['input','asset'],50,26),
-    object('miss','玩法','漏接判定','累计漏接 ' + c.missLimit + ' 次结束',['input','asset'],50,74),
-    object('hud','UI','局内提示','显示得分与漏接次数，上限 ' + c.missLimit + ' 次',['score','miss'],82,26),
-    object('result','UI','结算页',c.resultTitle + ' · 第 ' + c.missLimit + ' 次漏接时显示最终得分',['score','miss'],82,74),
+    {id:'input', group:'输入', name:'移动方式', value:inputNames[c.input], dependsOn:[], column:0, row:0},
+    {id:'asset', group:'素材', name:'掉落物品', value:c.itemIcon + ' ' + c.itemName, dependsOn:[], column:0, row:1},
+    {id:'score', group:'规则', name:'接取计分', value:'每接住 1 个，加 1 分', dependsOn:['input','asset'], column:1, row:0},
+    {id:'miss', group:'规则', name:'漏接判定', value:'漏接 ' + c.missLimit + ' 次结束', dependsOn:['input','asset'], column:1, row:1},
+    {id:'hud', group:'界面', name:'局内提示', value:'得分 · 漏接次数', dependsOn:['score','miss'], column:2, row:0},
+    {id:'result', group:'界面', name:'结算页', value:c.resultTitle, dependsOn:['score','miss'], column:2, row:1},
   ];
 }
 
@@ -93,30 +80,75 @@ function versionInfo(personal, result) {
 
 function graph(nodes, selected, choose) {
   const canvas = element('div', null, 'pw-canvas');
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox','0 0 100 100');
+  const heads = element('div', null, 'pw-lanes');
+  for (const text of ['输入与素材','玩法规则','画面反馈']) heads.append(element('span',text));
+  const stage = element('div',null,'pw-map');
+  stage.setAttribute('role','group');
+  stage.setAttribute('aria-label','玩法节点，方向键选择相邻节点');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 1000 400');
   svg.setAttribute('preserveAspectRatio','none');
   svg.setAttribute('aria-hidden','true');
+  stage.append(svg);
+  canvas.append(heads,stage);
+
+  // Node boxes and connection ports use one coordinate system for all desktop widths.
+  const width = 225, height = 106;
+  const boxes = new Map();
+  for (const item of nodes) {
+    const x = (item.column + .5) * 1000 / 3, y = 100 + item.row * 200;
+    const card = button('',() => choose(item.id),'pw-node');
+    card.style.left = x / 10 + '%';
+    card.style.top = y / 4 + '%';
+    card.style.width = width / 10 + '%';
+    card.style.height = height / 4 + '%';
+    card.dataset.node = item.id;
+    card.dataset.group = item.group;
+    card.setAttribute('aria-pressed',String(item.id === selected));
+    card.tabIndex = item.id === selected ? 0 : -1;
+    card.title = item.name + ' · ' + item.value;
+    card.append(element('small',item.group),element('strong',item.name),element('span',item.value,'pw-node-value'));
+    stage.append(card);
+    boxes.set(item.id,{card,x,y});
+  }
+
+  function addPort(item, side, lane, active) {
+    const {card,x,y} = boxes.get(item.id);
+    const port = element('i',null,'pw-port ' + side + (active ? ' connected' : ''));
+    const offset = lane === 0 ? -15 : 15;
+    port.style.top = (50 + offset / height * 100) + '%';
+    port.setAttribute('aria-hidden','true');
+    card.append(port);
+    return {x:x + (side === 'out' ? width / 2 : -width / 2), y:y + offset};
+  }
   for (const dest of nodes) {
-    for (const key of dest.dependsOn) {
-      const source = nodes.find(node => node.id === key);
+    for (const id of dest.dependsOn) {
+      const src = nodes.find(n => n.id === id);
+      const active = selected === id || selected === dest.id;
+      const from = addPort(src,'out',dest.row,active);
+      const to = addPort(dest,'in',src.row,active);
+      const mid = (from.x + to.x) / 2;
+      const edge = document.createElementNS(svg.namespaceURI,'g');
+      edge.classList.toggle('connected',active);
       const line = document.createElementNS(svg.namespaceURI,'path');
-      const mid = (source.x + dest.x) / 2;
-      line.setAttribute('d', 'M' + source.x + ' ' + source.y + ' C' + mid + ' ' + source.y + ' ' + mid + ' ' + dest.y + ' ' + dest.x + ' ' + dest.y);
-      if (selected === key || selected === dest.id) line.classList.add('connected');
-      svg.append(line);
+      line.setAttribute('d',`M${from.x} ${from.y} C${mid} ${from.y}, ${mid} ${to.y}, ${to.x} ${to.y}`);
+      const halo = line.cloneNode(false);
+      halo.setAttribute('class','pw-wire-halo');
+      edge.append(halo,line);
+      if (active) svg.append(edge); else svg.prepend(edge);
     }
   }
-  canvas.append(svg);
-  for (const item of nodes) {
-    const card = button('', () => choose(item.id), 'pw-node');
-    card.style.left = item.x + '%';
-    card.style.top = item.y + '%';
-    card.dataset.node = item.id;
-    card.setAttribute('aria-pressed', String(item.id === selected));
-    card.append(element('small',item.group),element('strong',item.name));
-    canvas.append(card);
-  }
+  stage.onkeydown = event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const moves = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+    const delta = moves[event.key];
+    if (!delta) return;
+    const current = nodes.find(n => n.id === event.target.closest('[data-node]')?.dataset.node);
+    if (!current) return;
+    event.preventDefault();
+    const next = nodes.find(n => n.column === current.column + delta[0] && n.row === current.row + delta[1]);
+    if (next) choose(next.id);
+  };
   return canvas;
 }
 
@@ -139,23 +171,22 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
   personal.runs ??= [];
   const page = element('div',null,'pw');
   const heading = element('header',null,'pw-heading');
-  const tree = element('aside', null, 'pw-tree');
-  const workspace = element('section',null,'pw-workspace');
+  const tree = element('section', null, 'pw-tree');
+  tree.setAttribute('aria-label','玩法节点图');
   const inspector = element('aside',null,'pw-inspector');
   const navigation = element('div',null,'pw-tabs');
   const panel = element('div',null,'pw-main');
   const play = element('div',null,'pw-play');
-  const inspectControl = element('div',null,'pw-playtools');
+  const inspectControl = element('aside',null,'pw-playtools');
   const frame = element('iframe');
   frame.setAttribute('sandbox','allow-scripts');
   frame.title = '试玩当前游戏';
-  play.append(inspectControl, frame);
+  play.append(frame,inspectControl);
   const body = element('div',null,'pw-body');
-  workspace.replaceChildren(panel,play);
-  body.append(workspace);
+  body.append(navigation,panel,play);
   const status = element('p',null,'pw-status');
   status.setAttribute('role','status');
-  page.append(heading,navigation,status,body);
+  page.append(heading,status,body);
   root.replaceChildren(page);
 
   let tab = initialTab === 'import' ? 'versions' : initialTab || (personal.version.kind === 'pending' ? 'versions' : 'play');
@@ -178,6 +209,7 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     selected = id;
     personal.selected = id;
     draw();
+    tree.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
   }
 
   function message(text) { status.textContent = text; }
@@ -266,17 +298,6 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     container.append(list);
   }
 
-  function drawTree(nodes) {
-    tree.replaceChildren();
-    tree.setAttribute('aria-label','选择要调整的内容');
-    for (const item of nodes.filter(n => ['miss','input','asset','result'].includes(n.id))) {
-      const link = button(item.name, () => selectNode(item.id), 'pw-row');
-      link.dataset.node = item.id;
-      link.setAttribute('aria-pressed',String(item.id === selected));
-      tree.append(link);
-    }
-  }
-
   function configForm(item) {
     const keys = {miss:['missLimit'],input:['input'],asset:['itemName','itemIcon'],result:['resultTitle']}[item.id];
     if (!keys) return null;
@@ -288,10 +309,6 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
       const changes = keys.filter(k => draft[k] !== undefined && draft[k] !== original[k]);
       submit.disabled = busy || !changes.length || !form.checkValidity();
       diff.textContent = changes.map(k => labels[k] + ' ' + configText(k,original[k]) + ' → ' + configText(k,draft[k])).join(' · ');
-      if (item.id === 'miss' && changes.length && form.checkValidity()) {
-        diff.textContent += '。局内提示「漏接 0 / ' + original.missLimit + '」将改为「漏接 0 / '
-          + draft.missLimit + '」，第 ' + draft.missLimit + ' 次漏接时显示结算页。';
-      }
     }
     for (const key of keys) {
       const control = element(key === 'input' ? 'select' : 'input');
@@ -333,9 +350,8 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     inspector.replaceChildren(element('h3',item.name),element('p',item.value));
     const form = configForm(item);
     if (form) inspector.append(form);
-    const detail = disclosure('rules','查看规则之间的关系');
-    detail.append(graph(nodes,selected,selectNode));
-    for (const [label,items] of [['需要用到',nodes.filter(n => item.dependsOn.includes(n.id))],['会影响',nodes.filter(n => n.dependsOn.includes(item.id))]]) {
+    const detail = element('div',null,'pw-relations');
+    for (const [label,items] of [['上游',nodes.filter(n => item.dependsOn.includes(n.id))],['下游',nodes.filter(n => n.dependsOn.includes(item.id))]]) {
       if (!items.length) continue;
       const links = element('div',null,'pw-ref');
       links.append(element('span',label));
@@ -349,7 +365,7 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     const run = personal.runs.filter(r => r.revision === personal.version.revision).at(-1);
     if (run) displayRun(tests,run);
     showTemplates(tests,item,run);
-    inspector.append(tests,detail);
+    inspector.append(detail,tests);
   }
 
   function gameRequest() {
@@ -401,11 +417,9 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     },'btn primary');
     submit.disabled = busy || !htmlDraft.trim();
     input.oninput = () => {htmlDraft = input.value; submit.disabled = busy || !htmlDraft.trim();};
-    const instructions = personal.version.previewUrl
-      ? '在原来的 AI 对话里说出想改的地方，请它返回完整代码。也可以从版本历史查看旧代码，自己修改。'
-      : '复制你的想法，发给常用的 AI，让它写出游戏。你也可以直接使用自己写的网页游戏。';
-    wrap.append(element('h3','1. 准备游戏代码'),element('p',instructions),
-      copy,preview,element('h3','2. 把代码放进游戏'),field('粘贴整份网页代码（HTML）',input),submit);
+    const requestTools = element('div',null,'pw-request');
+    requestTools.append(copy,element('p','可将需求发给 AI，生成单文件 HTML。'),preview);
+    wrap.append(requestTools,field('游戏代码（完整 HTML）',input),submit);
     return wrap;
   }
 
@@ -414,8 +428,7 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     const settings = button('查看连接设置',() => api.openGuide('ai'));
     const refresh = button('刷新版本',() => fetchVersion('GET'));
     refresh.disabled = busy;
-    const info = element('p','如果工具已写入这个项目，点「刷新版本」就能看到结果。');
-    detail.append(info,refresh,settings);
+    detail.append(refresh,settings);
     const detect = async () => {
       if (!detail.open || !detail.isConnected) return;
       try {
@@ -456,11 +469,11 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
   function tasks() {
     const version = personal.version;
     const pending = version.kind === 'pending';
-    panel.append(element('h2',pending ? '做出第一个可玩的版本' : '试玩后，检查这些玩法'));
+    panel.append(element('h2',pending ? '导入游戏' : '玩法清单'));
     if (pending) {
       panel.append(importGame());
       const sample = disclosure('sample','还没有代码？');
-      sample.append(element('p','你的想法已保存在项目库。可以先用内置的接苹果做一个小游戏。'),button('先试做接苹果',api.startExample));
+      sample.append(button('先试做接苹果',api.startExample));
       panel.append(sample);
     }
     const checklist = pending ? disclosure('tasks','查看我的玩法清单') : element('section');
@@ -539,14 +552,11 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
   }
 
   function draw() {
-    const version = personal.version, nodes = objects(project,version);
-    if (!nodes.some(n => n.id === selected)) selected = nodes[0].id;
-    const title = element('div');
+    const version = personal.version;
     const pending = version.kind === 'pending';
     const tabs = pending ? {versions:'制作游戏'} : {play:'试玩',...(version.kind === 'catch' ? {graph:'调整玩法'} : {}),versions:'制作记录'};
     if (!Object.hasOwn(tabs,tab)) tab = Object.keys(tabs)[0];
-    title.append(element('h1',project.name),element('p','版本 ' + version.revision + ' · ' + (pending ? '已保存游戏想法' : '可以试玩')));
-    heading.replaceChildren(title);
+    heading.replaceChildren(element('h1',project.name),element('p','版本 ' + version.revision + ' · ' + (pending ? '已保存游戏想法' : '可以试玩')));
     navigation.replaceChildren();
     navigation.hidden = pending;
     for (const [key,label] of Object.entries(tabs)) {
@@ -559,17 +569,36 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     panel.replaceChildren();
     play.hidden = tab !== 'play'; panel.hidden = tab === 'play';
     if (tab === 'graph') {
-      drawTree(nodes); drawInspector(nodes);
-      panel.append(element('h2','想改哪一项？'),tree,inspector);
+      const nodes = catchNodes(version.config);
+      if (!nodes.some(n => n.id === selected)) selected = 'miss';
+      tree.replaceChildren(graph(nodes,selected,selectNode));
+      drawInspector(nodes);
+      const editor = element('div',null,'pw-graph-editor');
+      editor.append(tree,inspector);
+      panel.append(editor);
     } else if (tab === 'versions') tasks();
     else {
-      const hint = version.kind === 'catch' ? '点击游戏里的「开始游戏」，接住' + version.config.itemName + '就能得分。' : project.brief.action || '在下方游戏里试一试。';
-      inspectControl.replaceChildren(element('p',hint));
-      if (version.kind === 'html') {
-        inspectControl.append(button('更新游戏代码',() => {
-          expanded.add('import');tab = 'versions';draw();
-          panel.querySelector('[name=gameHtml]')?.focus();
-        }));
+      if (version.kind === 'catch') {
+        inspectControl.replaceChildren(element('h2','玩法属性'));
+        const {itemIcon,itemName,missLimit,input,resultTitle} = version.config;
+        const properties = [
+          ['miss','漏接上限',missLimit + ' 次'],
+          ['input','移动方式',inputNames[input]],
+          ['asset','掉落物品',itemIcon + ' ' + itemName],
+          ['result','结算标题',resultTitle],
+        ];
+        for (const [id,label,value] of properties) {
+          const edit = button('',() => { tab = 'graph'; selectNode(id); },'pw-property');
+          edit.append(element('small',label),element('strong',value));
+          inspectControl.append(edit);
+        }
+      } else {
+        inspectControl.replaceChildren(element('h2','游戏源码'),element('p','index.html · v' + version.revision),
+          button('查看当前源码',() => showSource(version.revision)),
+          button('更新游戏代码',() => {
+            expanded.add('import'); tab = 'versions'; draw();
+            panel.querySelector('[name=gameHtml]')?.focus();
+          }));
       }
       const path = safePreview(project.id,version);
       frame.hidden = !path;

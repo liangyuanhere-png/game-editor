@@ -135,27 +135,62 @@ function initialScenario(w, balance) {
   return { balance, price: w.price, afterBalance: balance, level: 1, rate: 1, upgrades: 0 };
 }
 
-function buildGraph(selected, w) {
-  // The SVG and cards share this fixed diagram coordinate space as the viewport scales.
-  const positions = { goal:[50,8],price:[24,30],style:[76,30],rule:[24,52],button:[76,52],result:[50,74],platform:[50,94] };
-  const paths = [
-    ['M50 8 C50 20 24 16 24 30',36,18],['M50 8 C50 20 76 16 76 30',64,18],
-    ['M24 30 V52',24,41],['M76 30 V52',76,41],
-    ['M24 52 H76',50,52],['M76 52 C76 65 50 60 50 74',64,63],['M50 74 V94',50,84],
-  ];
-  const edges = connections.map(([from,to,label],i) => {
-    const [d,x,y] = paths[i];
-    return { d,x,y,label,active:from===selected || to===selected };
+// Positions use a 1000 × 392 drawing area. Card width is 340 drawing units and
+// height is 56 px, so the paths terminate at the ports as the canvas gets wider.
+const graphNodes = {
+  goal:     [500, 36, ['bottom-left','bottom-right']],
+  price:    [250,140, ['top','bottom']],
+  style:    [750,140, ['top','bottom']],
+  rule:     [250,244, ['top','right']],
+  button:   [750,244, ['top','left','bottom']],
+  result:   [750,348, ['top','left']],
+  platform: [250,348, ['right']],
+};
+
+const graphRoutes = {
+  'goal-price':      ['M445 64 C445 94 250 80 250 112', 344,84],
+  'goal-style':      ['M555 64 C555 94 750 80 750 112', 656,84],
+  'price-rule':      ['M250 168 V216', 250,192],
+  'style-button':    ['M750 168 V216', 750,192],
+  'rule-button':     ['M420 244 H580', 500,231],
+  'button-result':   ['M750 272 V320', 750,296],
+  'result-platform': ['M580 348 H420', 500,335],
+};
+
+function buildGraph(project, trace) {
+  const w=project.work, selected=w.selected, brief=project.brief || {};
+  const values={
+    goal:brief.goal || brief.gameplay || '项目简报',
+    price:w.price+' 金币',
+    rule:'余额 '+(w.rule==='gt'?'>':'≥')+' '+w.price,
+    style:w.styleLocked?'样式已锁定':w.accent.toUpperCase(),
+    button:trace ? (trace.actual.eligible?'可升级':'条件未满足') : '提交升级请求',
+    result:trace?.actual.feedback || '升级成功 / 余额不足',
+    platform:targetSummary(project.targets),
+  };
+  const related=new Set();
+  const labels=[], lines=[];
+  for(const [from,to,label] of connections) {
+    const [path,x,y]=graphRoutes[from+'-'+to];
+    const active=from===selected || to===selected;
+    if(active) { related.add(from); related.add(to); }
+    const state=active?' wb-connected':'';
+    lines.push(`<path class="wb-wire${state}" d="${path}" marker-end="url(#wb-arrow${active?'-active':''})"/>`);
+    const vertical=graphNodes[from][0]===graphNodes[to][0];
+    labels.push(`<small class="wb-edge${state}${vertical?' wb-edge-side':''}" style="left:${x/10}%;top:${y}px">${label}</small>`);
+  }
+  const arrows=['','-active'].map(suffix=>`<marker id="wb-arrow${suffix}" class="wb-arrow${suffix}" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="9" refX="13" refY="4.5" orient="auto" overflow="visible"><path d="M0 0 13 4.5 0 9 3 4.5Z"/></marker>`).join('');
+  const cards=Object.entries(graphNodes).map(([id,[x,y,ports]])=>{
+    const node=catalog[id];
+    const sockets=ports.map(side=>`<i class="wb-port wb-port-${side}" aria-hidden="true"></i>`).join('');
+    const swatch=id==='style'?`<i class="wb-swatch" style="background:${esc(w.accent)}" aria-hidden="true"></i>`:'';
+    const value=esc(values[id]);
+    const state=id===selected?' is-active':related.has(id)?' is-related':'';
+    return `<button type="button" style="left:${x/10}%;top:${y}px" class="wb-card wb-${node.color}${state}" data-node="${id}" aria-pressed="${id===selected}" title="${node.title} · ${value}">
+      <span class="wb-node-heading">${icon(node.icon)}<b>${node.title}</b></span>
+      <span class="wb-node-value">${swatch}${value}</span>${sockets}</button>`;
   });
-  return '<div class="wb-diagram"><svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">'+
-    edges.map(edge=>'<path class="'+(edge.active?'wb-connected':'')+'" d="'+edge.d+'"/>').join('')+'</svg>'+
-    edges.map(edge=>'<small class="wb-edge'+(edge.active?' wb-connected':'')+'" style="left:'+edge.x+'%;top:'+edge.y+'%">'+edge.label+'</small>').join('')+
-    Object.entries(positions).map(([id,[x,y]])=>{
-      const n=catalog[id];
-      return '<button type="button" style="left:'+x+'%;top:'+y+'%" class="wb-card wb-'+n.color+(selected===id?' is-active':'')+'" data-node="'+id+'" aria-pressed="'+(id===selected)+'">'+
-        '<span class="wb-nicon">'+icon(n.icon)+'</span><span><small>'+n.domain+'</small><b>'+n.title+'</b></span>'+
-        (id==='style' && w.styleLocked?'<i title="手工样式已锁定">◆</i>':'')+'</button>';
-    }).join('')+'</div>';
+  return `<div class="wb-diagram"><svg aria-hidden="true" viewBox="0 0 1000 392" preserveAspectRatio="none"><defs>${arrows}</defs>${lines.join('')}</svg>${labels.join('')}${cards.join('')}</div>`;
 }
 
 export function renderWorkbench(root, project, api) {
@@ -222,13 +257,13 @@ export function renderWorkbench(root, project, api) {
       '<div class="wb-game" style="--wb-user-accent:'+color+';--wb-user-text:'+(luminance>.179?'#000':'#fff')+'"><div class="wb-game-top"><span>'+icon('screen')+' 设备控制台</span><b>'+esc(session.afterBalance)+' 金币</b></div><div class="wb-machine">'+icon('box')+'</div><div class="wb-game-title"><div><small>'+esc(brief.theme || '设备升级示例')+'</small><h3>生产设备</h3></div><b>Lv. '+esc(session.level)+'</b></div>'+
       '<div class="wb-game-stats"><div><small>当前产速</small><strong>'+esc(session.rate)+' <em>单位 / 秒</em></strong></div><div><small>升级费用</small><strong>'+esc(w.price)+' <em>金币</em></strong></div></div>'+
       '<button aria-disabled="'+(!available||session.upgrades===1)+'" class="wb-upgrade" data-act="attempt">'+(session.upgrades?'升级已完成':available?'升级设备':'升级条件未满足')+'</button><button class="wb-pick" data-act="pick">'+icon('inspect')+' 编辑升级按钮</button></div>'+
-      '<div class="wb-preview-result" role="status">'+(attempt?icon('trace')+' '+esc(attempt.actual.feedback)+' · 操作时余额 '+esc(attempt.actual.balance)+' 金币':'点「升级设备」试一次，再切换初始余额看看结果。')+'</div></div>';
+      '<div class="wb-preview-result" role="status">'+(attempt?icon('trace')+' '+esc(attempt.actual.feedback)+' · 操作时余额 '+esc(attempt.actual.balance)+' 金币':'')+'</div></div>';
   }
   function traceDetails() {
     const trace=liveTrace();
     return '<div class="wb-ins-box"><small>最近操作 · 编辑器预览</small>'+(trace?
       '<dl><dt>输入</dt><dd>'+esc(trace.actual.balance)+' 金币 / 价格 '+esc(trace.actual.price)+'</dd><dt>资格判断</dt><dd>'+(trace.actual.eligible?'可升级':'不可升级')+'</dd><dt>输出</dt><dd>'+esc(trace.actual.feedback)+'</dd></dl>':
-      '<p>在试玩视图触发一次升级后显示实际值。</p>')+
+      '<p>尚无升级记录。</p>')+
       (w.selected==='button'?'<span class="wb-inline">上游 '+link('rule')+'</span>':'')+'</div>';
   }
   function ruleControls() {
@@ -270,7 +305,7 @@ export function renderWorkbench(root, project, api) {
     const prompt=taskPrompt(id,project);
     return '<aside class="wb-inspector"><div class="wb-panel-head">'+icon('gear')+'<b>节点详情</b></div><div class="wb-ins-body"><div class="wb-ins-title wb-'+n.color+'"><span class="wb-nicon">'+icon(n.icon)+'</span><div><small>'+n.domain+'</small><h3>'+n.title+'</h3></div></div><div class="wb-breadcrumb">'+n.path+'</div>'+special+
       '<form data-form="prompt"><label class="wb-field">任务提示词 <small>'+esc(prompt.source)+'</small><textarea name="prompt" required maxlength="4000" rows="4" '+(id==='style' && w.styleLocked?'disabled':'')+'>'+esc(prompt.text)+'</textarea></label><button class="wb-quiet" '+(id==='style'&&w.styleLocked?'disabled':'')+'>保存提示词</button></form>'+
-      '<dl class="wb-meta"><dt>输入与来源</dt><dd>'+sources+'</dd><dt>下游引用</dt><dd>'+esc(affected(id))+'</dd><dt>适用平台</dt><dd>'+esc(targetSummary(project.targets))+'</dd><dt>验收条件</dt><dd>'+esc(brief.acceptance || '项目验收条件可在简报中补充。固定示例使用 80、100、120 金币三个场景。')+'</dd></dl></div></aside>';
+      '<dl class="wb-meta"><dt>输入与来源</dt><dd>'+sources+'</dd><dt>下游引用</dt><dd>'+esc(affected(id))+'</dd><dt>适用平台</dt><dd>'+esc(targetSummary(project.targets))+'</dd><dt>验收条件</dt><dd>'+esc(brief.acceptance || '待填写')+'</dd></dl></div></aside>';
   }
 
   function tests() {
@@ -279,7 +314,7 @@ export function renderWorkbench(root, project, api) {
     if(filterRuns && !ids.includes(runFilter)) runFilter=ids.includes(target)?target:ids[0];
     const visibleRuns=filterRuns?w.runs.filter(run=>run.target===runFilter):w.runs;
     return '<section class="wb-tests"><div class="wb-tests-head"><div>'+icon('trace')+'<h3>场景回放</h3></div><button class="wb-quiet" data-act="replay">'+icon('play')+' 重放三个场景</button></div>'+
-      '<p class="wb-assertion-note">固定样例：升级价 100 金币，等级与产速均由 1 升至 2。自定义目标及各平台验收条件由创作者在交付页验证。</p>'+
+      '<p class="wb-assertion-note">样例预期 · 价格 100 金币，升级后等级与产速均为 2。</p>'+
       (filterRuns?'<label class="wb-run-filter">查看目标记录 <select id="wb-run-target">'+optionsFor(ids,runFilter)+'</select></label>':'')+
       (visibleRuns.length?'<div class="wb-run-list">'+[...visibleRuns].reverse().map(run=>{
         const stale=!currentRecord(run,project);
@@ -292,7 +327,7 @@ export function renderWorkbench(root, project, api) {
   function draw() {
     root.innerHTML='<div class="wb"><header class="wb-top"><div><div class="wb-project-name"><i></i>'+esc(project.name)+'</div><h1>设备升级</h1></div><div class="wb-top-actions"><button class="wb-quiet" data-act="template">'+icon('save')+' 存为模板</button><button class="wb-primary" data-act="delivery">下载游戏 '+icon('arrow')+'</button></div></header>'+
       '<div class="wb-layout'+(view==='play'?' wb-play-layout':'')+'">'+(view==='graph'?tree():'')+'<div class="wb-main"><div class="wb-canvas"><div class="wb-canvas-head"><div class="wb-tabs" aria-label="工作台视图"><button data-view="graph" aria-pressed="'+(view==='graph')+'">'+icon('graph')+' 编辑规则</button><button data-view="play" aria-pressed="'+(view==='play')+'">'+icon('play')+' 试玩</button></div><span class="wb-version">'+esc(version())+'</span></div>'+
-      (view==='graph'?'<div class="wb-graph"><div class="wb-graph-caption">'+icon('graph')+' 设备升级示例 / 任务图</div>'+buildGraph(w.selected,w)+'</div>':preview())+'</div>'+(view==='graph'?tests():'')+'</div>'+(view==='graph'?inspector():'')+'</div><div class="wb-notice" role="status">'+esc(notice)+'</div></div>';
+      (view==='graph'?'<div class="wb-graph"><div class="wb-graph-caption">'+icon('graph')+' 节点关系</div>'+buildGraph(project,liveTrace())+'</div>':preview())+'</div>'+(view==='graph'?tests():'')+'</div>'+(view==='graph'?inspector():'')+'</div><div class="wb-notice" role="status">'+esc(notice)+'</div></div>';
     const el=root.firstElementChild;
     el.addEventListener('click',click);
     el.addEventListener('change',change);
@@ -326,7 +361,7 @@ export function renderWorkbench(root, project, api) {
       w.runs.push({target:id,environment:'编辑器模拟',revision:w.version,key:fingerprint(project,id),briefContext:briefContext(brief),
         time:Date.now(),cases,result:cases.every(c=>c.pass)?'pass':'fail'});
     }
-    saveAndDraw('已按项目目标保存三个余额场景的模拟结果。');
+    saveAndDraw('场景回放已保存。');
   }
   function click(event) {
     const btn=event.target.closest('button');
@@ -347,15 +382,15 @@ export function renderWorkbench(root, project, api) {
         const actual=evaluateUpgrade(balance,w.price,w.rule);
         session=actual; w.selected='button'; folded.delete('UI');
         w.trace={target,actual,rule:w.rule,revision:w.version,key:fingerprint(project,target),briefContext:briefContext(brief),time:Date.now()};
-        saveAndDraw('可以切换初始余额再试一次，或点「编辑规则」调整升级条件。'); break;
+        saveAndDraw(''); break;
       }
       case 'pick': select('button'); break;
       case 'candidate':
-        w.candidate={before:w.rule,after:root.querySelector('#wb-proposed').value}; saveAndDraw('已生成规则候选，可比较后应用。'); break;
+        w.candidate={before:w.rule,after:root.querySelector('#wb-proposed').value}; saveAndDraw('候选规则已就绪。'); break;
       case 'cancel-candidate': w.candidate=null; saveAndDraw('已取消候选修改。'); break;
       case 'apply':
         if(w.candidate && w.candidate.before===w.rule && ['gt','gte'].includes(w.candidate.after)){
-          recordRule(w.candidate.after); saveAndDraw('已更新资格判断，可重放三个余额场景。');
+          recordRule(w.candidate.after); saveAndDraw('资格判断已更新。');
         }
         break;
       case 'history': historyOpen=!historyOpen; draw(); break;

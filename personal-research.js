@@ -137,12 +137,12 @@ export function mountResearch(root, project, save) {
   };
   const getTerm=()=>project.brief?.reference?.trim() || (appleIdea(project.brief?.gameplay) ? 'apple catch' : project.brief?.gameplay?.trim()) || '';
   root.className='personal-research';
-  root.innerHTML='<details><summary>找一款游戏作参考</summary><div class="pr-body"></div></details>';
+  root.innerHTML='<details><summary>参考游戏</summary><div class="pr-body"></div></details>';
   const details=root.firstElementChild, body=details.querySelector('.pr-body');
   function render(){
     const current=state(), records=current.records || [], name=PLATFORMS[active].name;
-    body.innerHTML=`<div class="pr-header"><label>在哪个平台找 <select data-pr-platform>${ids.map(id=>`<option value="${id}" ${id===active?'selected':''}>${escape(PLATFORMS[id].name)}</option>`).join('')}</select></label></div>
-      <p data-pr-hint></p><div class="pr-search">${input('查找关键词','prTerm',term,'placeholder="参考游戏名或玩法" maxlength="600"')}
+    body.innerHTML=`<div class="pr-header"><label>平台 <select data-pr-platform>${ids.map(id=>`<option value="${id}" ${id===active?'selected':''}>${escape(PLATFORMS[id].name)}</option>`).join('')}</select></label></div>
+      <div class="pr-search">${input('查找关键词','prTerm',term,'placeholder="参考游戏名或玩法" maxlength="600"')}
       <a data-pr-search target="_blank" rel="noopener noreferrer">查找同类 ↗</a></div>
       ${table(records)}
       <div class="pr-actions"><button type="button" data-pr-add>记录参考游戏</button><button type="button" data-pr-sample hidden>填入接苹果参考作品</button></div>
@@ -154,8 +154,6 @@ export function mountResearch(root, project, save) {
     const keyword=body.querySelector('[name=prTerm]');
     if(!keyword)return;
     if(!customTerm){term=getTerm();keyword.value=term;}
-    body.querySelector('[data-pr-hint]').textContent=project.brief?.reference?.trim() ?
-      '搜一搜你提到的游戏，记下你想借鉴的地方。' : '用玩法关键词找一款相似的游戏，记下值得借鉴的地方。';
     const records=state().records || [];
     body.querySelector('[data-pr-sample]').hidden=active!=='itch' || !appleIdea(project.brief?.gameplay)
       || APPLE_GAMES.every(g=>records.some(r=>r.source===g.source));
