@@ -207,6 +207,7 @@ export function renderWorkbench(root, project, api) {
     return;
   }
   const w = defaults(project), brief = project.brief || {};
+  const codexGuide = api.createCodexGuide?.(project);
   let view = 'play', balance = 100, target = project.targets[0], session = initialScenario(w,balance);
   if(w.trace && project.targets.includes(w.trace.target) && currentRecord(w.trace,project)){
     target=w.trace.target;balance=w.trace.actual.balance;session=w.trace.actual;
@@ -329,6 +330,7 @@ export function renderWorkbench(root, project, api) {
       '<div class="wb-layout'+(view==='play'?' wb-play-layout':'')+'">'+(view==='graph'?tree():'')+'<div class="wb-main"><div class="wb-canvas"><div class="wb-canvas-head"><div class="wb-tabs" aria-label="工作台视图"><button data-view="graph" aria-pressed="'+(view==='graph')+'">'+icon('graph')+' 编辑规则</button><button data-view="play" aria-pressed="'+(view==='play')+'">'+icon('play')+' 试玩</button></div><span class="wb-version">'+esc(version())+'</span></div>'+
       (view==='graph'?'<div class="wb-graph"><div class="wb-graph-caption">'+icon('graph')+' 节点关系</div>'+buildGraph(project,liveTrace())+'</div>':preview())+'</div>'+(view==='graph'?tests():'')+'</div>'+(view==='graph'?inspector():'')+'</div><div class="wb-notice" role="status">'+esc(notice)+'</div></div>';
     const el=root.firstElementChild;
+    if (codexGuide) el.querySelector('.wb-top').after(codexGuide);
     el.addEventListener('click',click);
     el.addEventListener('change',change);
     el.addEventListener('input',event=>{

@@ -1,3 +1,4 @@
+import {localCodexPane} from './codex-guide.js';
 import {browserMode, editorFetch} from './editor-service.js';
 
 function el(tag, text, cls) {
@@ -141,16 +142,6 @@ function templateBrowser(api) {
   return browser;
 }
 
-function projectPrompt(project) {
-  const version = project?.personal?.version;
-  if (!version || !/^[a-zA-Z0-9_-]{1,96}$/.test(project.id || '')) return '';
-  const intro = '用 game-editor-personal 的 get_project 读取项目 ' + project.id + ' 的当前版本、玩法简报和平台要求。';
-  if (version.kind === 'catch') {
-    return intro + '核对接物规则与简报。若有未实现的规则，请用 save_catch_config 和刚读到的版本号更新，保留已有的其他设置。返回版本号、改动说明和试玩链接。';
-  }
-  return intro + '根据简报实现玩家动作、系统反馈和结束条件，使用 save_game 和刚读到的版本号保存自包含 HTML，返回新版本和试玩链接。';
-}
-
 export function renderCreatorGuide(root, project, api, sectionName) {
   const page = el('div', null, 'creator-guide');
   const version = project?.personal?.version;
@@ -212,46 +203,7 @@ export function renderCreatorGuide(root, project, api, sectionName) {
   advanced.append(mode,pane,feedback);
 
   let active = '', connection = null, busy = false, readError = '', draft = '', requestId = 0;
-  const prompt = projectPrompt(project);
   function currentPage() { return root.contains(page); }
-
-  async function copy(value, message) {
-    try {
-      await navigator.clipboard.writeText(value);
-      if (currentPage()) feedback.textContent = message;
-    } catch {
-      if (currentPage()) feedback.textContent = '浏览器未允许复制，请选中上方文字后手动复制。';
-    }
-  }
-
-  function copyBlock(label, value, marker, action, empty) {
-    const group = el('div',null,'cg-copy');
-    const top = el('div',null,'cg-line');
-    const copyButton = button(action,'复制' + label,() => copy(value,label + '已复制。'));
-    copyButton.disabled = !value;
-    top.append(el('h3',label),copyButton);
-    const code = el('pre', value || empty);
-    code.dataset[marker] = '';
-    group.append(top,code);
-    return group;
-  }
-
-  function codexPane() {
-    const status = el('p',null,'cg-status');
-    status.dataset.guideCodexAccess = '';
-    if (!connection) status.textContent = readError || '正在读取本机连接设置…';
-    else if (connection.lastCodexAccess) status.textContent = '最近一次工具访问 · ' + new Date(connection.lastCodexAccess).toLocaleString();
-    else status.textContent = '本次启动后还没有外部工具访问记录。';
-    pane.append(el('p','在运行编辑器的电脑上执行注册命令。'),
-      copyBlock('注册命令',connection?.codexCommand,'guideCommand','copy-command','连接个人版服务后显示本机命令。'),
-      el('p','在新的 Codex 对话中发送项目提示。'),
-      copyBlock('项目提示',prompt,'guidePrompt','copy-prompt','创建或打开项目后可复制提示。'));
-    const line = el('div',null,'cg-connection');
-    const refresh = button('refresh-connection','刷新连接记录',() => requestConnection());
-    refresh.disabled = busy;
-    line.append(status,refresh);
-    pane.append(line);
-  }
 
   function ollamaPane() {
     const model = connection?.model;
@@ -298,7 +250,7 @@ export function renderCreatorGuide(root, project, api, sectionName) {
     codex.setAttribute('aria-pressed', String(active === 'codex'));
     ollama.setAttribute('aria-pressed', String(active === 'ollama'));
     pane.replaceChildren();
-    if (active === 'codex') codexPane();
+    if (active === 'codex') pane.append(localCodexPane(project));
     else if (active === 'ollama') ollamaPane();
   }
 
@@ -306,7 +258,11 @@ export function renderCreatorGuide(root, project, api, sectionName) {
     active = value;
     connection = null;
     busy = false;
-    requestConnection();
+    if (value === 'codex') {
+      ++requestId;
+      feedback.textContent = '';
+      render();
+    } else requestConnection();
   }
 
   const codex = button('codex','Codex',() => setMode('codex'),'cg-tab');

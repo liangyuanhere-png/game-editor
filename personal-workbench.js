@@ -186,7 +186,17 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
   body.append(navigation,panel,play);
   const status = element('p',null,'pw-status');
   status.setAttribute('role','status');
-  page.append(heading,status,body);
+  const codexGuide = api.createCodexGuide(project, {
+    refreshVersion:() => fetchVersion('GET'),
+    openImport() {
+      codexGuide.open = false;
+      expanded.add('import');
+      tab = 'versions';
+      draw();
+      panel.querySelector('[name=gameHtml]')?.focus();
+    },
+  });
+  page.append(heading,codexGuide,status,body);
   root.replaceChildren(page);
 
   let tab = initialTab === 'import' ? 'versions' : initialTab || (personal.version.kind === 'pending' ? 'versions' : 'play');

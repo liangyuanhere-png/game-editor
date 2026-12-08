@@ -6,6 +6,7 @@ import {renderWorkbench} from './workbench.js';
 import {renderPersonalWorkbench,applyPersonalTemplate} from './personal-workbench.js';
 import {deliveryAdapter,productionPlan} from './production-plan.js';
 import {researchContext} from './personal-research.js';
+import {createCodexGuide} from './codex-guide.js';
 import {renderCreatorGuide} from './creator-guide.js';
 
 const root = document.querySelector('#app');
@@ -32,7 +33,7 @@ const builtin = {
 };
 let project, savedRaw, view, timer;
 const api = {
-  save, openDelivery:()=>navigate('delivery'),openSetup:()=>navigate('setup'),openProjects:()=>navigate('projects'),
+  createCodexGuide, save, openDelivery:()=>navigate('delivery'),openSetup:()=>navigate('setup'),openProjects:()=>navigate('projects'),
   openGuide:section=>navigate('guide',section), startExample:()=>fresh('example'), startIdea:()=>fresh('idea'), openTasks:()=>navigate('work','versions'), openImport:()=>navigate('work','import'),
   startOrResume(){
     if(project) navigate(ready() && !briefChanged()?'work':'setup');

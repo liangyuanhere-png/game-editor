@@ -76,6 +76,18 @@ async function realProject(browser, origin, touch) {
     assert.equal(first.kind, touch ? 'pending' : 'catch');
     await page.getByRole('heading', {name, exact:true}).waitFor();
     const projectPath = '/api/personal/projects/' + first.id;
+    const workbenchGuide = page.locator('summary').filter({hasText:'接入本地 Codex'});
+    assert.deepEqual(aiRequests, []);
+    const [setup] = await Promise.all([nextResponse(page, connectionPath, 'GET'), workbenchGuide.click()]);
+    assert(setup.ok());
+    const {codexCommand} = await setup.json();
+    assert(codexCommand.includes('GAME_SANDBOX_PERSONAL_URL=' + origin));
+    await page.locator('[data-guide-command]').filter({hasText:codexCommand}).waitFor();
+    const projectPrompt = await page.locator('[data-guide-prompt]').innerText();
+    assert(projectPrompt.includes(first.id));
+    assert(projectPrompt.includes('game-editor-personal'));
+    await fit(page);
+    await workbenchGuide.click();
     let version = first;
     if (touch) {
       const request = await page.getByLabel('完整游戏需求').inputValue();
@@ -99,12 +111,12 @@ async function realProject(browser, origin, touch) {
     const saved = await page.request.get(origin + projectPath);
     assert(saved.ok());
     assert.equal((await saved.json()).revision, version.revision);
-    assert.deepEqual(aiRequests, []);
+    assert.deepEqual(aiRequests, [connectionPath]);
 
     await page.locator('[data-nav=guide]').click();
     await page.reload();
     await openConnections(page);
-    assert.deepEqual(aiRequests, []);
+    assert.deepEqual(aiRequests, [connectionPath]);
     const [connection] = await Promise.all([nextResponse(page, connectionPath, 'GET'), action(page, 'codex').click()]);
     assert.equal(connection.status(), 200);
     const settings = await connection.json();
@@ -116,7 +128,7 @@ async function realProject(browser, origin, touch) {
     await page.waitForFunction(cmd => document.querySelector('[data-guide-command]')?.textContent === cmd,
       settings.codexCommand);
     assert((await page.locator('[data-guide-prompt]').innerText()).includes(version.id));
-    assert.deepEqual(aiRequests, [connectionPath]);
+    assert.deepEqual(aiRequests, [connectionPath, connectionPath]);
     await fit(page);
 
     await action(page, 'tasks').click();

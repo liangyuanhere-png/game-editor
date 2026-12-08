@@ -107,3 +107,10 @@
 .cg-model { display: grid; gap: 6px }
 .cg-model select { max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink) }
 .cg-feedback:not(:empty) { margin-top: 12px; padding: 10px; background: var(--surface); border-radius: 6px; color: var(--ink) }
+
+.codex-guide { margin-bottom: 14px; border-block: 1px solid var(--line); color: var(--text) }
+.codex-guide > summary { padding: 9px 2px; width: fit-content; cursor: pointer; font-weight: 550 }
+.codex-guide > summary::marker { color: var(--accent) }
+.codex-guide > .cg-pane { padding: 4px 2px 14px; max-width: 86ch }
+.codex-guide p { line-height: 1.65 }
+.codex-guide [role=status]:empty { display: none }

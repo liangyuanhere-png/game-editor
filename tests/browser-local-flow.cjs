@@ -58,6 +58,15 @@ async function exercise(page, context, url, temp) {
   await page.locator('[data-guide-action=start]').click();
   await page.locator('[data-name]').fill('苹果小屋');
   await page.locator('[data-click=next]').click();
+  const workbenchGuide = page.locator('summary').filter({hasText:'接入本地 Codex'});
+  await workbenchGuide.click();
+  const guide = workbenchGuide.locator('..');
+  const downloadLink = guide.getByRole('link',{name:'下载个人版'});
+  await downloadLink.waitFor();
+  assert.equal(await downloadLink.getAttribute('href'), 'https://github.com/liangyuanhere-png/game-editor/releases/latest');
+  assert.match(await guide.innerText(), /两个版本的项目分别保存/);
+  assert.equal(await guide.locator('[data-guide-command]').count(),0);
+  await workbenchGuide.click();
   await button(currentGame(page),'开始游戏').click();
   await page.locator('.pw-playtools').getByRole('button',{name:/漏接上限/}).click();
   assert.equal(await button(page,'调整玩法').getAttribute('aria-pressed'),'true');
@@ -108,6 +117,9 @@ async function exercise(page, context, url, temp) {
   await page.locator('[data-name]').fill('灯塔');
   await page.locator('[data-key=gameplay]').fill('旋转镜片，引导光束照亮灯塔后结束。');
   await page.locator('[data-click=next]').click();
+  await workbenchGuide.click();
+  await downloadLink.waitFor();
+  await workbenchGuide.click();
   assert.match(await page.getByLabel('完整游戏需求').inputValue(),/旋转镜片/);
   await page.locator('[name=gameHtml]').fill('<!doctype html><html><body><button onclick="this.textContent=2">旋转</button></body></html>');
   await button(page,'保存并试玩').click();
