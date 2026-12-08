@@ -6,14 +6,16 @@
 
 1. 从下表下载适合你电脑的 ZIP。
 2. 把 ZIP **完整解压**到一个好找的位置，打开里面的 **Game-Editor** 文件夹。
-3. 运行这一行对应的启动文件。浏览器会打开编辑器，点 **用接苹果开始 → 开始制作** 就能试玩。
+3. 按下表的系统说明启动。浏览器会打开编辑器，点 **用接苹果开始 → 开始制作** 就能试玩。
 
 | 我的电脑 | 下载 | 解压后怎么打开 |
 | --- | --- | --- |
-| Windows 64 位（Intel / AMD） | [下载 Windows 版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Windows-x64.zip) | 双击 `Start.cmd` |
+| Windows 64 位（Intel / AMD） | [下载 Windows 版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Windows-x64.zip) | 启动文件为 `Start.cmd`。Windows 11 开启「智能应用控制」时可能会阻止打开，见下方说明。 |
 | Mac（M 系列芯片） | [下载 Mac M 系列版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Mac-arm64.zip) | 双击 `Start.command` |
 | Mac（Intel 芯片） | [下载 Mac Intel 版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Mac-Intel.zip) | 双击 `Start.command` |
 | Linux x86_64（如 Ubuntu） | [下载 Linux 版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Linux-x64.zip) | 在解压后的文件夹中打开终端，运行 `sh Start.sh` |
+
+**Windows 11 用户**：如果看到「智能应用控制已阻止可能不安全的文件」，点「确定」关闭提示，并保持保护开启。v0.1.0 的下载包使用命令脚本启动，目前没有可供下载的已签名 Windows 启动器。[微软关于智能应用控制的说明](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
 
 Mac 用户可在苹果菜单的「关于本机」查看芯片。使用编辑器时请保留启动窗口，结束时在窗口按 Ctrl+C。下次运行同一个启动文件，用同一个浏览器打开「项目库」即可继续。
 
@@ -22,7 +24,7 @@ Mac 用户可在苹果菜单的「关于本机」查看芯片。使用编辑器�
 
 如果启动窗口已经显示「编辑器」和网址，可以手动打开本机页面。[打开本机编辑器](http://127.0.0.1:8776/)
 
-如系统限制运行下载的启动文件，或电脑使用其他处理器，可安装 Python 3.9 或更高版本，解压源码后，在包含 `server.py` 的文件夹打开终端。[下载源码 ZIP](https://github.com/liangyuanhere-png/game-editor/archive/refs/heads/main.zip) · [下载 Python](https://www.python.org/downloads/)
+开发者和其他处理器平台的用户可以安装 Python 3.9 或更高版本，解压源码后，在包含 `server.py` 的文件夹打开终端。[下载源码 ZIP](https://github.com/liangyuanhere-png/game-editor/archive/refs/heads/main.zip) · [下载 Python](https://www.python.org/downloads/)
 
 **Windows**
 
