@@ -64,5 +64,27 @@ jobs:
             unzip -q "$RUNNER_TEMP/$ASSET" -d "$dest"
           fi
 
+      - name: Report Windows code signatures
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'Editor download/Game-Editor'
+          $files = Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object {
+            $_.Extension -in '.exe', '.dll', '.pyd', '.ps1'
+          }
+          $results = foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            [PSCustomObject]@{
+              File = [IO.Path]::GetRelativePath($root, $file.FullName)
+              Status = [string]$signature.Status
+            }
+          }
+          $results | Sort-Object File | Format-Table -AutoSize | Out-String -Width 240 | Write-Output
+          "### Windows Authenticode inventory" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($group in ($results | Group-Object Status)) {
+            "- $($group.Name): $($group.Count)" >> $env:GITHUB_STEP_SUMMARY
+          }
+          "This Windows Server job checks signatures and startup. Windows 11 Smart App Control enforcement requires a separate device test." >> $env:GITHUB_STEP_SUMMARY
+
       - name: Launch the editor and export a game
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tests/portable_smoke.py
