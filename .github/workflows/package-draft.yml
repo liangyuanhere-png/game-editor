@@ -1,0 +1,24 @@
+name: Prepare portable downloads
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build ZIPs for this version
+        run: python3 scripts/package_portable.py --output-dir "$RUNNER_TEMP/downloads"
+      - name: Attach ZIPs to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" "$RUNNER_TEMP"/downloads/Game-Editor-*.zip --clobber

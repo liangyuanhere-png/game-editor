@@ -1,12 +1,16 @@
 """Run the local editor with python3 server.py [--port 8765] [--model MODEL]."""
 import argparse
+import errno
 import io
 import json
 import os
 import shlex
+import socket
 from datetime import datetime, timezone
 import re
 import sys
+import webbrowser
+from threading import Thread
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -313,20 +317,38 @@ class EditorHandler(BaseHTTPRequestHandler):
             self._json(503, {"error": str(exc)})
 
 
+class LocalEditorServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR can let another process bind a listening port.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def main():
     cli = argparse.ArgumentParser(description="启动独立游戏编辑器")
     cli.add_argument("--port", type=int, default=8765)
+    cli.add_argument("--open", action="store_true", help="启动后在默认浏览器打开编辑器")
     cli.add_argument("--model", default="", help="启用本地 Ollama 中指定的模型")
     cli.add_argument("--db", type=Path, default=DEFAULT_DB, help="个人版游戏版本数据库")
     args = cli.parse_args()
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), EditorHandler)
+        server = LocalEditorServer(("127.0.0.1", args.port), EditorHandler)
     except OSError as exc:
+        if exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) == 10048:
+            cli.exit(1, f"端口 {args.port} 已被占用。如果编辑器已经启动，请切回原来的窗口。"
+                        "要重新启动，请先关闭占用端口的程序。\n")
         cli.exit(1, f"无法启动本地编辑器：{exc}\n")
     server.model = args.model
     server.personal = PersonalStore(args.db)
-    print(f"编辑器 http://127.0.0.1:{server.server_port}/", flush=True)
+    url = f"http://127.0.0.1:{server.server_port}/"
+    print(f"编辑器 {url}", flush=True)
     with server:
+        if args.open:
+            print("请保持此窗口打开。浏览器没有自动打开时，请复制上方地址访问。按 Ctrl+C 可退出。", flush=True)
+            Thread(target=webbrowser.open, args=(url,), daemon=True).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:
