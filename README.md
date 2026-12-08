@@ -1,8 +1,26 @@
 # game sandbox · 游戏编辑器
 
-在自己的电脑上做游戏、试玩，再把游戏发给别人。个人版下载包自带 Python，解压就能用。
+**[打开游戏编辑器](https://liangyuanhere-png.github.io/game-editor/)**
 
-## 下载并打开编辑器
+用 Edge、Chrome 或其他现代浏览器打开链接，就能在自己的电脑上做游戏。无需安装软件、注册账号或配置 AI。
+
+1. 点 **用接苹果开始**，保留默认玩法，点 **开始制作**。
+2. 点 **开始游戏**，用左右方向键或拖动篮子接苹果。想让游戏更容易，可以在 **调整玩法** 中把漏接次数从 3 改成 5，保存为新版本。
+3. 打开 **下载游戏**，点 **下载网页游戏（ZIP）**。把 ZIP 发给朋友，对方解压后打开 `index.html` 就能玩。[下载接苹果样例](examples/apple-catch-itch-r2.zip)
+
+收藏编辑器链接，下次用同一设备和同一浏览器打开，在「项目库」继续。项目和版本保存在这个浏览器中。清除该站点数据或关闭无痕窗口会丢失其中的项目。首次打开需要联网。制作向导显示「已可离线使用」后，断网也能打开这个链接。
+
+如果 Windows 提示「智能应用控制已阻止可能不安全的文件」，关闭提示，用 Edge 打开上面的编辑器链接即可。可以保持智能应用控制开启。
+
+## 做自己的玩法
+
+点「写自己的玩法」，给游戏起名，再用一句话写清玩家做什么、怎样结束。点「开始制作」保存。编辑器能直接做出支持的接物玩法。其他想法会进入游戏制作页。
+
+可以自己编写网页游戏，也可以点「复制游戏需求」，发给常用的聊天 AI。把返回的单文件 HTML 粘贴回编辑器，点「保存并试玩」。试玩和下载的网页支持内联脚本、样式和内嵌资源。项目会保存每一次写入的游戏版本。
+
+## 在电脑上运行编辑器服务（可选）
+
+需要直接连接本机 AI 工具时，可以下载对应的个人版。便携包自带 Python。浏览器本地版和电脑服务版各自保存项目。
 
 1. 从下表下载适合你电脑的 ZIP。
 2. 把 ZIP **完整解压**到一个好找的位置，打开里面的 **Game-Editor** 文件夹。
@@ -10,12 +28,12 @@
 
 | 我的电脑 | 下载 | 解压后怎么打开 |
 | --- | --- | --- |
-| Windows 64 位（Intel / AMD） | [下载 Windows 版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Windows-x64.zip) | 启动文件为 `Start.cmd`。Windows 11 开启「智能应用控制」时可能会阻止打开，见下方说明。 |
+| Windows 64 位（Intel / AMD） | [下载 Windows 版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Windows-x64.zip) | 启动文件为 `Start.cmd`。Windows 11 开启「智能应用控制」时可能会阻止打开。 |
 | Mac（M 系列芯片） | [下载 Mac M 系列版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Mac-arm64.zip) | 双击 `Start.command` |
 | Mac（Intel 芯片） | [下载 Mac Intel 版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Mac-Intel.zip) | 双击 `Start.command` |
 | Linux x86_64（如 Ubuntu） | [下载 Linux 版](https://github.com/liangyuanhere-png/game-editor/releases/latest/download/Game-Editor-Linux-x64.zip) | 在解压后的文件夹中打开终端，运行 `sh Start.sh` |
 
-**Windows 11 用户**：如果看到「智能应用控制已阻止可能不安全的文件」，点「确定」关闭提示，并保持保护开启。v0.1.0 的下载包使用命令脚本启动，目前没有可供下载的已签名 Windows 启动器。[微软关于智能应用控制的说明](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
+v0.1.0 的 Windows 下载包使用命令脚本启动。如遇拦截，可直接使用[浏览器本地版](https://liangyuanhere-png.github.io/game-editor/)。[微软关于智能应用控制的说明](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
 
 Mac 用户可在苹果菜单的「关于本机」查看芯片。使用编辑器时请保留启动窗口，结束时在窗口按 Ctrl+C。下次运行同一个启动文件，用同一个浏览器打开「项目库」即可继续。
 
@@ -40,22 +58,7 @@ python3 server.py --port 8776 --open
 
 </details>
 
-## 开始做第一个游戏
-
-1. 点「用接苹果开始」。游戏名和玩法已经填好，点「开始制作」。
-2. 在试玩区点「开始游戏」，用左右方向键或拖动篮子接苹果。
-3. 想把漏接次数从 3 改为 5，可以打开「调整玩法」，改好后保存，再试一局。
-4. 点「下载游戏」，下载网页游戏的 ZIP，解压后双击 `index.html`。也可直接体验仓库中的示例。[下载接苹果样例](examples/apple-catch-itch-r2.zip)
-
-示例使用编辑器内置的玩法，无需安装 AI。已经做过的游戏可以从「项目库」打开。新游戏默认选择可在浏览器试玩和下载的 itch.io 网页目标，可以在「游戏想法」中点「更改平台」。
-
-## 做自己的玩法
-
-点「写自己的玩法」，给游戏起名，再用一句话写清玩家做什么、怎样结束。点「开始制作」保存。编辑器能直接做出支持的接物玩法。其他想法会进入游戏制作页。
-
-可以自己编写网页游戏，也可以点「复制游戏需求」，发给常用的聊天 AI。把返回的单文件 HTML 粘贴回编辑器，点「保存并试玩」。试玩和下载的网页支持内联脚本、样式和内嵌资源。项目会保存每一次写入的游戏版本。
-
-### 可选的直接连接
+### 在电脑服务版中直接连接 AI（可选）
 
 - **Codex 命令行。** 打开「制作向导 → 我想用 AI 帮忙 → 直接连接工具 → Codex」，复制适用于当前端口和脚本路径的注册命令，在本机终端运行。建好项目后，将同页的项目提示发给新的 Codex 对话，它可以读取简报、保存游戏并返回试玩链接。回到项目刷新版本即可试玩。
 - **Ollama。** 在「直接连接工具」中选择 Ollama，检测本机服务，选择模型并保存。在尚未生成游戏的项目里选择用该模型制作。模型设置对当前编辑器服务进程生效。也可以启动时指定 `--model 模型名`。
@@ -66,7 +69,7 @@ python3 server.py --port 8776 --open
 
 平台目录与下载页可打开各平台的工具清单。能否导出取决于当前玩法是否支持该平台。平台要求、竞品参考、测试记录和发布记录按需展开。
 
-个人项目的想法、模板、参考图和测试记录保存在浏览器中，游戏源码和各次版本保存在本机的 `~/.game-sandbox/personal.sqlite3`。可用 `--db` 指定数据库。继续制作时请使用同一浏览器、地址、端口和数据库。项目库导出的 JSON 包含当前可玩版本的 HTML，可以导入团队工作区。
+使用电脑服务版时，项目想法、模板、参考图和测试记录保存在浏览器中，游戏源码和各次版本保存在本机的 `~/.game-sandbox/personal.sqlite3`。可用 `--db` 指定数据库。继续制作时请使用同一浏览器、地址、端口和数据库。项目库导出的 JSON 包含当前可玩版本的 HTML，可以导入团队工作区。
 
 ## 团队工作区
 

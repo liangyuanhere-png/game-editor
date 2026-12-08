@@ -1,3 +1,4 @@
+import {browserMode, editorFetch, storagePrefix} from './editor-service.js';
 import {PLATFORMS} from './platforms.js';
 import {resourcesFor, nextResource} from './install-resources.js';
 
@@ -5,15 +6,16 @@ const query = new URLSearchParams(location.search);
 const id = query.get('platform');
 const items = resourcesFor(id);
 const listOnly = query.get('view') === 'list';
-const cursorKey = 'game-sandbox.install.last.' + id;
+const canProbe = !browserMode && items.some(item => item.probe);
+const cursorKey = storagePrefix + 'game-sandbox.install.last.' + id;
 // Project SDK integrations and partner access are confirmed explicitly by the creator.
-const manualKey = 'game-sandbox.install.confirmed.' + JSON.stringify([query.get('project'),id]);
+const manualKey = storagePrefix + 'game-sandbox.install.confirmed.' + JSON.stringify([query.get('project'),id]);
 const state = document.querySelector('#state');
 const list = document.querySelector('#resources');
 const actions = document.querySelector('#actions');
 let status = {};
 let confirmed = {};
-const customKey = 'game-sandbox.install.custom-locations';
+const customKey = storagePrefix + 'game-sandbox.install.custom-locations';
 let custom = {};
 let cursor;
 let storageAvailable = true;
@@ -45,15 +47,15 @@ function render() {
     const a = document.createElement('a');
     a.textContent = item.label + ' ↗'; a.href = item.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
     row.append(a);
-    if (item.probe) {
+    if (item.probe && canProbe) {
       const badge = document.createElement('small');
       badge.textContent = status[item.probe] === true ? '本机已检测到' : status[item.probe] === false ? '本机未检测到' : '检测状态未知';
       row.append(badge);
     }
-    if (!item.probe || status[item.probe] === false) {
+    if (!canProbe || !item.probe || status[item.probe] === false) {
       const label = document.createElement('label'), check = document.createElement('input');
       check.type = 'checkbox'; check.checked = satisfied(item);
-      label.append(check,item.probe ? ' 已安装在其他位置' : ' 我已完成这项准备');
+      label.append(check,item.probe && canProbe ? ' 已安装在其他位置' : ' 我已完成这项准备');
       check.onchange = () => {
         const key = item.probe ? customKey : manualKey;
         let marks = item.probe ? custom : confirmed;
@@ -73,20 +75,20 @@ function render() {
   const left = items.filter(item=>!satisfied(item));
   const next = nextResource(items,cursor,satisfied);
   if (next) action('打开下一项 · ' + next.label + ' ↗',()=>check(true));
-  if (items.some(item=>item.probe)) action('重新检测',()=>check(false));
+  if (canProbe) action('重新检测',()=>check(false));
   state.textContent = left.length
     ? '还有 ' + left.length + ' 项待准备。打开官方资料并按说明完成，再返回这张清单。' +
-      (items.some(item=>item.probe) ? '安装工具后点「重新检测」。' : '逐项勾选你已经完成的准备。')
+      (canProbe ? '安装工具后点「重新检测」。' : '逐项勾选你已经完成的准备。')
     : '准备清单已就绪。请回到编辑器标签页继续做游戏。可以导出的文件会显示在游戏的下载页面。';
   if (!storageAvailable) state.textContent += ' 浏览器存储不可用，跨页面的点击进度无法保存。';
 }
 
 async function check(openNext) {
   actions.replaceChildren();
-  state.textContent = '正在检查本机开发工具…';
+  state.textContent = canProbe ? '正在检查本机开发工具…' : '正在读取准备清单…';
   try {
-    if (items.some(item => item.probe)) {
-      const response = await fetch('./api/toolchain-status',{cache:'no-store'});
+    if (canProbe) {
+      const response = await editorFetch('./api/toolchain-status',{cache:'no-store'});
       if (!response.ok) throw Error();
       status = await response.json();
       if (!items.every(item=>!item.probe || typeof status?.[item.probe] === 'boolean')) throw Error();

@@ -1,3 +1,5 @@
+import {browserMode, editorFetch} from './editor-service.js';
+
 function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -56,6 +58,15 @@ export function renderCreatorGuide(root, project, api, sectionName) {
   const header = el('header', null, 'cg-heading');
   header.append(el('h1',project ? '继续制作游戏' : '做你的第一个游戏'),
     el('p',project ? '从上次保存的地方继续。' : '先做一个能在浏览器里玩的小游戏，试玩后再调整。'));
+  if (browserMode) {
+    const localNote = el('p','项目保存在当前浏览器，下次用同一浏览器打开这个链接即可继续。');
+    header.append(localNote);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then(() => {
+        localNote.textContent = '项目保存在当前浏览器。已可离线使用，下次打开这个链接即可继续。';
+      }).catch(() => {});
+    }
+  }
   page.append(header);
   if (project) {
     const current = section(project.name || '未命名游戏');
@@ -82,9 +93,20 @@ export function renderCreatorGuide(root, project, api, sectionName) {
   const intro = el('p','可以把游戏想法复制到自己常用的 AI，拿到网页代码后粘贴回项目。');
   const chat = button('chat',version ? '回项目添加游戏代码' : '先写下游戏想法',
     version ? api.openImport : project ? api.startOrResume : api.startIdea);
+  ai.append(intro,chat);
+  page.append(ai);
+  root.replaceChildren(page);
+  if (browserMode) {
+    if (sectionName === 'ai') {
+      ai.open = true;
+      ai.querySelector('summary').focus();
+    }
+    return;
+  }
+
   const advanced = el('details',null,'cg-direct');
   advanced.append(el('summary','直接连接工具'));
-  ai.append(intro,chat,advanced);
+  ai.append(advanced);
   const mode = el('div', null, 'cg-modes');
   mode.setAttribute('role','group');
   mode.setAttribute('aria-label','AI 制作方式');
@@ -93,8 +115,6 @@ export function renderCreatorGuide(root, project, api, sectionName) {
   feedback.dataset.guideFeedback = '';
   feedback.setAttribute('role','status');
   advanced.append(el('p','选择你想连接的工具，查看对应的设置。'),mode,pane,feedback);
-  page.append(ai);
-  root.replaceChildren(page);
 
   let active = '', connection = null, busy = false, readError = '', draft = '', requestId = 0;
   const prompt = projectPrompt(project);
@@ -209,7 +229,7 @@ export function renderCreatorGuide(root, project, api, sectionName) {
     render();
     const saving = selectedModel !== undefined;
     try {
-      const response = await fetch('./api/ai/connection' + (!saving && active === 'ollama' ? '?discover=ollama' : ''),saving ? {
+      const response = await editorFetch('./api/ai/connection' + (!saving && active === 'ollama' ? '?discover=ollama' : ''),saving ? {
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:selectedModel}),
       } : {cache:'no-store'});
       const data = await response.json();

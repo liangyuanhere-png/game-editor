@@ -1,0 +1,80 @@
+name: Publish browser editor
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build static editor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify game exports
+        run: node tests/browser-artifacts.mjs
+      - name: Build browser editor
+        run: python3 -B scripts/build_browser.py site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  edge:
+    name: Test published files in Windows Edge
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/pages-artifact
+      - name: Extract site
+        shell: pwsh
+        run: |
+          $site = Join-Path $env:RUNNER_TEMP 'editor-site'
+          New-Item -ItemType Directory -Path $site | Out-Null
+          tar -xf (Join-Path $env:RUNNER_TEMP 'pages-artifact/artifact.tar') -C $site
+      - name: Install browser test driver
+        run: npm install --prefix "${{ runner.temp }}/editor-tools" --no-save --no-audit --no-fund --ignore-scripts playwright-core@1.62.1
+      - name: Exercise local editing, offline use and game export
+        env:
+          SITE_DIR: ${{ runner.temp }}/editor-site
+          EDITOR_BROWSER_CHANNEL: msedge
+          NODE_PATH: ${{ runner.temp }}/editor-tools/node_modules
+        run: node tests/browser-local-flow.cjs
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [build, edge]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish verified site
+        id: deployment
+        uses: actions/deploy-pages@v5

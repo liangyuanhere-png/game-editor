@@ -1,3 +1,4 @@
+import {browserMode, editorFetch, storagePrefix} from './editor-service.js';
 import {installLink} from './install-resources.js';
 import {renderSetup, setupReady, normalizeTargets} from './setup.js';
 import {PLATFORMS} from './platforms.js';
@@ -11,8 +12,8 @@ const root = document.querySelector('#app');
 const status = document.querySelector('#saveState');
 const dialog = document.querySelector('#dialog');
 // Keep the original storage namespaces so existing local projects and downloads remain available.
-const projectKey = 'qigou.v1.project.';
-const templateKey = 'qigou.v1.template.';
+const projectKey = storagePrefix + 'qigou.v1.project.';
+const templateKey = storagePrefix + 'qigou.v1.template.';
 const channelName = id => PLATFORMS[id]?.name || id;
 function targetSummary(ids = []) {
   const names = ids.slice(0, 3).map(channelName).join(' / ');
@@ -45,7 +46,7 @@ const api = {
     catch{notify('模板保存失败，请检查本机存储空间。');return false;}
   },
   async suggest(p){
-    const response=await fetch('/api/suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(personalSpec(p))});
+    const response=await editorFetch('/api/suggest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(personalSpec(p))});
     const result=await response.json(); if(!response.ok) throw new Error(result.error || '生成失败'); return result;
   }
 };
@@ -66,7 +67,7 @@ async function startFreeProject(){
   const spec=personalSpec(owner), previousGame=owner.personal;
   const payload=previousGame?{revision:previousGame.version.revision,spec}:{id:owner.id,...spec,config:owner.personalConfig};
   const path=previousGame?'/api/personal/projects/'+encodeURIComponent(owner.id):'/api/personal/generate';
-  const response=await fetch(path,{method:previousGame?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const response=await editorFetch(path,{method:previousGame?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   const version=await response.json();
   if(!response.ok)throw Error(version.error || '生成失败，请重试。');
   if(localStorage.getItem(projectKey+owner.id)!==previous)throw Error('简报已在另一处修改，请重新打开项目核对。');
@@ -279,8 +280,8 @@ function renderLibrary(){
       try{
         const v=p.personal?.version;
         if(v?.previewUrl){
-          const r=await fetch('/api/personal/projects/'+encodeURIComponent(p.id)+'/versions/'+encodeURIComponent(v.revision)+'/source');
-          if(!r.ok)throw Error('此版本源码读取失败，请检查个人版服务。');
+          const r=await editorFetch('/api/personal/projects/'+encodeURIComponent(p.id)+'/versions/'+encodeURIComponent(v.revision)+'/source');
+          if(!r.ok)throw Error('无法读取这个版本的游戏代码，请重新打开项目后再试。');
           p.html=await r.text();
         }
         const data=new Blob([JSON.stringify(p,null,2)],{type:'application/json'});
@@ -296,8 +297,10 @@ function renderLibrary(){
     const description=[scope,t.sourceName,targetSummary(t.suggestedTargets)].filter(Boolean).join(' · ');
     templates.append(libraryItem('work-icon',t.name,description,'v'+t.version,button('使用模板',()=>fresh('template',t.id))));
   }
-  const team=el('a','打开团队工作区 ↗','team-entry');
-  team.href='http://127.0.0.1:8777/team/';box.append(team);
+  if(!browserMode){
+    const team=el('a','打开团队工作区 ↗','team-entry');
+    team.href='http://127.0.0.1:8777/team/';box.append(team);
+  }
   root.append(box);
 }
 function buildInputs(target){
@@ -316,7 +319,7 @@ function saveDownload(blob,filename){
 async function fetchArtifact(config){
   const adapter=PLATFORMS[config.target]?.adapter;
   if(!adapter) throw new Error('该目标的构建适配器尚待接入。');
-  const r=await fetch('/api/build',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)});
+  const r=await editorFetch('/api/build',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(config)});
   if(!r.ok){const err=await r.json();throw new Error(err.error || '构建失败');}
   const data=await r.blob();
   const file=config.target+'-'+config.version+(adapter==='web'?'.zip':'.rbxlx');
@@ -325,7 +328,7 @@ async function fetchArtifact(config){
 // Keep exactly the bytes associated with a build and its later test evidence.
 async function artifactBytes(id, blob){
   const db=await new Promise((resolve,reject)=>{
-    const request=indexedDB.open('qigou.artifacts',1);
+    const request=indexedDB.open(storagePrefix+'qigou.artifacts',1);
     request.onupgradeneeded=()=>request.result.createObjectStore('builds');
     request.onsuccess=()=>resolve(request.result);
     request.onerror=()=>reject(request.error);
@@ -488,17 +491,38 @@ function renderDelivery(){
 }
 document.querySelector('#home').onclick=()=>navigate('projects');
 document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>navigate(b.dataset.nav));
-const existing=all(projectKey);
-if(location.hash==='#guide'){
-  status.textContent='个人版';
-  if(history.state?.projectId)loadProject(history.state.projectId);
-  navigate('guide');
-}else if(existing.length){
-  status.textContent='本机项目库';navigate('projects');
-}else navigate('guide');
+function openEditor() {
+  let existing;
+  try {
+    existing = all(projectKey);
+  } catch {
+    root.replaceChildren(el('h1','请允许保存站点数据'),
+      el('p','编辑器需要在这个浏览器里保存游戏。允许此网站使用本机存储后，刷新页面即可开始。'),
+      button('刷新页面',() => location.reload()));
+    return;
+  }
+  if (location.hash === '#guide') {
+    status.textContent = browserMode ? '浏览器本地版' : '个人版';
+    if (history.state?.projectId) loadProject(history.state.projectId);
+    navigate('guide');
+  } else if (existing.length) {
+    status.textContent = '本机项目库';
+    navigate('projects');
+  } else {
+    if (browserMode) status.textContent = '浏览器本地版';
+    navigate('guide');
+  }
+}
+openEditor();
 window.addEventListener('popstate',()=>{
   const id=history.state?.projectId;
   if(id && id!==project?.id)loadProject(id);
   const target=location.hash==='#guide'?'guide':history.state?.view || (project?'setup':'projects');
   if(target!==view) navigate(target,undefined,true);
 });
+
+if(browserMode && 'serviceWorker' in navigator){
+  navigator.serviceWorker.register(new URL('./offline-worker.js',import.meta.url)).catch(() => {
+    notify('当前可在线使用。浏览器未能保存离线启动所需的文件。');
+  });
+}

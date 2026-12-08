@@ -1,3 +1,4 @@
+import {browserMode, editorFetch} from './editor-service.js';
 import {PLATFORMS} from './platforms.js';
 import {replayCatch} from './catch-engine.js';
 
@@ -158,7 +159,7 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
   root.replaceChildren(page);
 
   let tab = initialTab === 'import' ? 'versions' : initialTab || (personal.version.kind === 'pending' ? 'versions' : 'play');
-  let busy = false, previewPath = '', draft = {}, htmlDraft = '';
+  let busy = false, draft = {}, htmlDraft = '';
   let selected = personal.selected || 'miss';
   const expanded = new Set(initialTab === 'import' ? ['import'] : []);
   function disclosure(key, label) {
@@ -181,6 +182,34 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
 
   function message(text) { status.textContent = text; }
 
+  async function loadPreview(target, path, onError) {
+    if (target.dataset.preview === path) return;
+    target.dataset.preview = path;
+    if (!browserMode) {
+      target.src = path;
+      return;
+    }
+
+    target.src = 'about:blank';
+    function stillRequested() {
+      return target.isConnected && target.dataset.preview === path &&
+        (target !== frame || safePreview(project.id, personal.version) === path);
+    }
+    try {
+      const response = await editorFetch(path);
+      if (!response.ok) throw Error('无法读取这个版本，请从项目库重新打开后再试。');
+      const html = await response.text();
+      if (stillRequested()) {
+        target.src = 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
+      }
+    } catch (error) {
+      if (stillRequested()) {
+        delete target.dataset.preview;
+        onError(error.message);
+      }
+    }
+  }
+
   async function fetchVersion(method, changes = {}) {
     if (busy) return;
     const base = personal.version.revision;
@@ -193,7 +222,7 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     draw();
     message(generating ? '已连接的模型正在制作游戏，请稍候…' : method === 'GET' ? '正在读取最新版本…' : '正在保存游戏新版本…');
     try {
-      const response = await fetch(routeFor(project.id) + (generating ? '/generate' : ''), method === 'GET' ? {} : {
+      const response = await editorFetch(routeFor(project.id) + (generating ? '/generate' : ''), method === 'GET' ? {} : {
         method, headers:{'Content-Type':'application/json'}, body:JSON.stringify({revision:base,...changes}),
       });
       const result = await response.json();
@@ -204,7 +233,7 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
       if (changes.html || generating) htmlDraft = '';
       if ((changes.html || generating || base !== result.revision && tab === 'versions') && result.previewUrl) tab = 'play';
       const saved = api.save();
-      message(saved === false ? '已读到服务器版本。本机保存失败，请从项目库重新打开并刷新版本。' :
+      message(saved === false ? '已读取游戏版本，但未能保存项目记录。请从项目库重新打开。' :
         base === result.revision ? '已是最新版本。' : '已载入 v' + result.revision + '，此前版本仍可试玩。');
     } catch (error) {
       if (page.isConnected) message(error.message);
@@ -390,7 +419,7 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     const detect = async () => {
       if (!detail.open || !detail.isConnected) return;
       try {
-        const response = await fetch('/api/ai/connection');
+        const response = await editorFetch('/api/ai/connection');
         if (!response.ok) return;
         const data = await response.json();
         if (!detail.isConnected || !data.model || detail.querySelector('[data-generate]')) return;
@@ -416,8 +445,8 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     page.append(dialog);
     dialog.showModal();
     try {
-      const response = await fetch(routeFor(project.id) + '/versions/' + encodeURIComponent(revision) + '/source');
-      if (!response.ok) throw Error('此版本源码读取失败，请检查个人版服务后重试。');
+      const response = await editorFetch(routeFor(project.id) + '/versions/' + encodeURIComponent(revision) + '/source');
+      if (!response.ok) throw Error('读取游戏代码失败，请重新打开这个版本再试。');
       code.textContent = await response.text();
     } catch (error) {
       code.textContent = error.message;
@@ -471,8 +500,13 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
       const edit = disclosure('import','用新代码更新游戏');
       edit.append(importGame()); panel.append(edit);
     }
-    panel.append(connectedTools());
+    if (!browserMode) panel.append(connectedTools());
     const history = disclosure('history','版本历史');
+    if (browserMode) {
+      const refresh = button('刷新版本', () => fetchVersion('GET'));
+      refresh.disabled = busy;
+      history.append(refresh);
+    }
     panel.append(history);
     for (const [i,v] of [...personal.history].reverse().entries()) {
       const row = element('article',null,'pw-history');
@@ -487,10 +521,11 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
         const playOld = button('试玩 v' + v.revision, () => {
           const dialog = element('dialog',null,'pw-version-preview');
           const game = element('iframe');
-          game.title = '试玩 v' + v.revision; game.setAttribute('sandbox','allow-scripts');game.src = safePreview(project.id,v);
+          game.title = '试玩 v' + v.revision; game.setAttribute('sandbox','allow-scripts');
           dialog.append(button('关闭试玩', () => dialog.close()),game);
           dialog.onclose = () => dialog.remove();
           page.append(dialog); dialog.showModal();
+          loadPreview(game,safePreview(project.id,v),error => game.replaceWith(element('p',error)));
         });
         row.append(playOld);
       }
@@ -538,7 +573,7 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
       }
       const path = safePreview(project.id,version);
       frame.hidden = !path;
-      if (path && previewPath !== path) { frame.src = path; previewPath = path; }
+      if (path) loadPreview(frame,path,message);
     }
   }
   draw();

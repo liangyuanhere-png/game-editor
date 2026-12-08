@@ -1,3 +1,4 @@
+import {browserMode} from './editor-service.js';
 import {PLATFORMS} from './platforms.js';
 import {productionPlan} from './production-plan.js';
 import {installLink} from './install-resources.js';
@@ -200,7 +201,7 @@ export function renderSetup(root, project, api) {
       <div class="su-fields">${field('genre','游戏类型')}${field('theme','题材')}${field('style','视觉风格')}${field('goal','项目目标')}</div>
       ${field('original','创作原文','',{multi:true})}
       ${project.entry==='template'?'':templatePicker}
-      </section><section><div class="su-bar"><h2>开始、操作与结束条件</h2><button data-click="ai" ${aiPending?'disabled':''}>${aiPending?'正在整理…':'用 Ollama 生成建议'}</button></div>
+      </section><section><div class="su-bar"><h2>开始、操作与结束条件</h2>${browserMode?'':`<button data-click="ai" ${aiPending?'disabled':''}>${aiPending?'正在整理…':'用 Ollama 生成建议'}</button>`}</div>
       <div class="su-fields">${Object.entries(GOAL_FIELDS).map(([key,label])=>field(key,label,'',{multi:true})).join('')}</div>
       ${suggestion ? `<div class="su-candidate"><h3>AI 建议 · 待确认</h3><dl>${Object.entries(GOAL_FIELDS).map(([k,v])=>`<dt>${v}</dt><dd>${esc(suggestion[k])}</dd>`).join('')}</dl><button data-click="accept-ai">采用四项建议</button> <button data-click="reject-ai">舍弃建议</button></div>`:''}
       <div class="su-acceptance"><label class="su-field"><span>逐平台验收</span><select data-action="acceptance">${project.targets.map(id=>`<option value="${esc(id)}" ${id===acceptanceId?'selected':''}>${esc(tName(id))}</option>`).join('')}</select></label>
@@ -390,6 +391,7 @@ export function renderSetup(root, project, api) {
       }
       case 'remove-image': b().imageData='';save();render();break;
       case 'ai': {
+        if(browserMode)return;
         const values=Object.keys(GOAL_FIELDS).map(k=>b()[k]);
         aiPending=true; suggestion=null; status='正在根据当前简报整理建议…'; render();
         try{
