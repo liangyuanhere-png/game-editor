@@ -63,6 +63,8 @@ async function exercise(page, context, url, temp) {
   const guide = workbenchGuide.locator('..');
   const downloadLink = guide.getByRole('link',{name:'下载个人版'});
   await downloadLink.waitFor();
+  const windowsTrial = guide.getByRole('link',{name:'下载 Windows x64 Codex 试用版'});
+  assert.equal(await windowsTrial.getAttribute('href'), 'https://github.com/liangyuanhere-png/game-editor/releases/download/v0.2.0-windows.1/Game-Editor-Windows-x64.zip');
   assert.equal(await downloadLink.getAttribute('href'), 'https://github.com/liangyuanhere-png/game-editor/releases/latest');
   assert.match(await guide.innerText(), /两个版本的项目分别保存/);
   assert.equal(await guide.locator('[data-guide-command]').count(),0);

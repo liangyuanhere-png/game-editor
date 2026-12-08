@@ -116,9 +116,11 @@ export function createCodexGuide(project, {openImport, refreshVersion} = {}) {
     if (browserMode) {
       pane.append(
         paragraph('当前项目保存在这个浏览器里。要让本地 Codex 直接读取简报、写入版本，请启动电脑个人版。两个版本的项目分别保存。'),
+        paragraph(link('下载 Windows x64 Codex 试用版', 'https://github.com/liangyuanhere-png/game-editor/releases/download/v0.2.0-windows.1/Game-Editor-Windows-x64.zip'),
+          '，完整解压，用平时运行 Codex App 的 Windows 账户双击 Start.cmd。'),
         paragraph(link('下载个人版', 'https://github.com/liangyuanhere-png/game-editor/releases/latest'),
-          '，选择对应系统的 ZIP 并完整解压。Windows 双击 Start.cmd，Mac 双击 Start.command，Linux 运行 sh Start.sh。'),
-        paragraph('保留启动窗口，在本机网页选「写自己的玩法」并点「开始制作」。支持本机 Codex 制作的个人版会在「制作与试玩」显示任务进度，完成后可直接试玩。使用已配置 TokenHub 的 Windows 电脑时，用平时运行 Codex App 的同一用户账户启动编辑器。'));
+          '可获取其他系统的稳定版。Mac 双击 Start.command，Linux 运行 sh Start.sh。'),
+        paragraph('保留启动窗口，在本机网页选「写自己的玩法」并点「开始制作」。支持本机 Codex 制作的个人版会在「制作与试玩」显示任务进度，完成后可直接试玩。'));
       if (openImport) pane.append(paragraph('要继续做当前项目，可复制游戏需求发给 Codex，再把返回的单文件 HTML 粘贴回来，点「保存并试玩」。 ',
         button('打开游戏代码导入', openImport)));
       else pane.append(paragraph('设备升级模板使用内置规则工作台。个人版的 Codex 可以读写通过「用接苹果开始」或「写自己的玩法」创建的游戏。'));

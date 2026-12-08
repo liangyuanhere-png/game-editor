@@ -22,6 +22,8 @@
 
 需要直接连接本机 AI 工具时，可以下载对应的个人版。便携包自带 Python。浏览器本地版和电脑服务版各自保存项目。
 
+在已配置 Codex 或 TokenHub 的 Windows x64 电脑上，可以直接[下载 Codex 制作试用版](https://github.com/liangyuanhere-png/game-editor/releases/download/v0.2.0-windows.1/Game-Editor-Windows-x64.zip)。完整解压并双击 `Start.cmd`，在本机网页选「写自己的玩法」体验由 Codex 制作游戏。
+
 1. 从下表下载适合你电脑的 ZIP。
 2. 把 ZIP **完整解压**到一个好找的位置，打开里面的 **Game-Editor** 文件夹。
 3. 按下表的系统说明启动。浏览器会打开编辑器，点 **用接苹果开始 → 开始制作** 就能试玩。
