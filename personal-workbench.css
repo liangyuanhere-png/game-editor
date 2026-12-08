@@ -111,3 +111,12 @@
 .pw-source pre { max-height: 65vh; overflow: auto; tab-size: 2; background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 12px; font: 12px/1.6 ui-monospace,monospace }
 .pw-version-preview { width: min(900px,95vw) }
 .pw-version-preview button { margin-bottom: 8px }
+
+.pw-codex { display:grid; gap:10px; margin-bottom:14px; padding:16px; border:1px solid var(--line); border-radius:4px; background:var(--panel) }
+.pw-codex h2 { font-size:17px }
+.pw-codex-brief { color:var(--quiet); font-size:13px; white-space:pre-wrap }
+.pw-codex form { display:flex; flex-wrap:wrap; align-items:end; gap:8px }
+.pw-codex label { display:grid; flex:1 1 230px; gap:5px; font-size:13px }
+.pw-codex textarea { width:100%; min-width:0; resize:vertical; font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:8px }
+.pw-codex-stages { display:flex; flex-wrap:wrap; gap:6px 14px; list-style:none; margin:0; padding:0; color:var(--quiet); font-size:13px }
+.pw-codex-stages li+li::before { content:'›'; margin-right:10px }

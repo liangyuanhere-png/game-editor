@@ -107,7 +107,7 @@ export function createCodexGuide(project, {openImport, refreshVersion} = {}) {
   const guide = document.createElement('details');
   guide.className = 'codex-guide';
   const title = document.createElement('summary');
-  title.textContent = '接入本地 Codex';
+  title.textContent = !browserMode && project.personal?.version ? '接入本地 Codex 对话（MCP）' : '接入本地 Codex';
   guide.append(title);
   guide.addEventListener('toggle', () => {
     if (!guide.open || guide.childElementCount > 1) return;
@@ -118,7 +118,7 @@ export function createCodexGuide(project, {openImport, refreshVersion} = {}) {
         paragraph('当前项目保存在这个浏览器里。要让本地 Codex 直接读取简报、写入版本，请启动电脑个人版。两个版本的项目分别保存。'),
         paragraph(link('下载个人版', 'https://github.com/liangyuanhere-png/game-editor/releases/latest'),
           '，选择对应系统的 ZIP 并完整解压。Windows 双击 Start.cmd，Mac 双击 Start.command，Linux 运行 sh Start.sh。'),
-        paragraph('保留启动窗口，在自动打开的本机网页创建游戏并点「开始制作」。在「制作向导」展开 AI 帮忙，选择「直接连接工具 → Codex」，复制注册命令到本机终端运行（Windows 用 PowerShell），再把项目提示发到新的本地 Codex 对话。'));
+        paragraph('保留启动窗口，在本机网页选「写自己的玩法」并点「开始制作」。支持本机 Codex 制作的个人版会在「制作与试玩」显示任务进度，完成后可直接试玩。使用已配置 TokenHub 的 Windows 电脑时，用平时运行 Codex App 的同一用户账户启动编辑器。'));
       if (openImport) pane.append(paragraph('要继续做当前项目，可复制游戏需求发给 Codex，再把返回的单文件 HTML 粘贴回来，点「保存并试玩」。 ',
         button('打开游戏代码导入', openImport)));
       else pane.append(paragraph('设备升级模板使用内置规则工作台。个人版的 Codex 可以读写通过「用接苹果开始」或「写自己的玩法」创建的游戏。'));
@@ -126,7 +126,7 @@ export function createCodexGuide(project, {openImport, refreshVersion} = {}) {
       guide.append(localCodexPane(project, refreshVersion));
       return;
     } else {
-      pane.append(paragraph('设备升级模板使用编辑器内置的规则工作台。要让 Codex 读写游戏版本，请在「制作向导」用「接苹果」或「写自己的玩法」创建个人项目，开始制作后在这里复制注册命令和项目提示。'));
+      pane.append(paragraph('设备升级模板使用编辑器内置的规则工作台。要让 Codex 读写游戏版本，请在「制作向导」用「接苹果」或「写自己的玩法」创建个人项目，在「制作与试玩」提交制作要求。'));
     }
     guide.append(pane);
   });

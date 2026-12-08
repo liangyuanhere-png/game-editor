@@ -15,21 +15,15 @@ permissions:
 
 jobs:
   start-editor:
-    name: Start ${{ matrix.asset }}
-    runs-on: ${{ matrix.runner }}
+    name: Start Game-Editor-${{ matrix.platform }}.zip
+    runs-on: ${{ fromJSON('{"Windows-x64":"windows-2022","Mac-arm64":"macos-15","Mac-Intel":"macos-15-intel","Linux-x64":"ubuntu-24.04"}')[matrix.platform] }}
+    env:
+      ASSET: Game-Editor-${{ matrix.platform }}.zip
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: windows-2022
-            asset: Game-Editor-Windows-x64.zip
-          - runner: macos-15
-            asset: Game-Editor-Mac-arm64.zip
-          - runner: macos-15-intel
-            asset: Game-Editor-Mac-Intel.zip
-          - runner: ubuntu-24.04
-            asset: Game-Editor-Linux-x64.zip
+        platform: ${{ contains(inputs.tag || github.event.release.tag_name, '-windows.') && fromJSON('["Windows-x64"]') || fromJSON('["Windows-x64","Mac-arm64","Mac-Intel","Linux-x64"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,21 +34,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
-          ASSET: ${{ matrix.asset }}
         run: gh release download --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$RUNNER_TEMP" -- "$TAG"
 
       - name: Extract with Expand-Archive
         if: runner.os == 'Windows'
         shell: pwsh
-        env:
-          ASSET: ${{ matrix.asset }}
         run: Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP $env:ASSET) -DestinationPath (Join-Path $env:RUNNER_TEMP 'Editor download')
 
       - name: Extract with the system ZIP utility
         if: runner.os != 'Windows'
         shell: bash
-        env:
-          ASSET: ${{ matrix.asset }}
         run: |
           dest="$RUNNER_TEMP/Editor download"
           mkdir -p "$dest"

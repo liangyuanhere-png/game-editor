@@ -80,7 +80,7 @@ async function startFreeProject(){
   owner.brief.loop='free';owner.generated=true;
   if(owner===project){
     if(!save())throw Error('版本已生成，保存项目记录失败。');
-    if(view==='setup')navigate('work');
+    if(view==='setup')navigate('work',!browserMode && !previousGame && version.kind==='pending' ? 'start-codex' : undefined);
   }else{
     localStorage.setItem(projectKey+owner.id,JSON.stringify(owner));
     if(view==='projects'){root.replaceChildren();renderLibrary();}

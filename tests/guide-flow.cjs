@@ -46,6 +46,8 @@ async function realProject(browser, origin, touch) {
     const page = await ctx.newPage();
     page.setDefaultTimeout(10000);
     const errors = [], aiRequests = [];
+    // Exercise the manual fallback without starting a billable local model.
+    await page.route('**/codex-task', route => route.fulfill({json:{available:false, task:null}}));
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => {
       const {pathname, search} = new URL(request.url());
@@ -90,6 +92,7 @@ async function realProject(browser, origin, touch) {
     await workbenchGuide.click();
     let version = first;
     if (touch) {
+      await page.getByText('手动导入游戏代码', {exact:true}).click();
       const request = await page.getByLabel('完整游戏需求').inputValue();
       assert(request.includes(idea));
       assert(!request.includes('game-editor-personal'));
@@ -199,7 +202,7 @@ async function modelSelection(browser, origin, realSettings) {
     const settings = await realProject(browser, origin, false);
     await realProject(browser, origin, true);
     await modelSelection(browser, origin, settings);
-    console.log('通过 · 桌面示例、横屏触控导入与试玩、无 AI 默认路径、按需连接 Codex 和选择 Ollama 模型');
+    console.log('通过 · 桌面示例、缺少 Codex 时手动导入与试玩、MCP 连接与 Ollama 模型设置');
   } finally {
     if (browser) await browser.close();
     if (child.pid && child.exitCode === null && child.signalCode === null) {

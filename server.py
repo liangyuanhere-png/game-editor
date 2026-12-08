@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 
 from ai_service import installed_models, suggest
+from codex_tasks import CodexTasks
 from toolchain_status import installed_tools
 from personal import DEFAULT_DB, ID, PersonalStore, PersonalError, metadata
 
@@ -187,6 +188,10 @@ class EditorHandler(BaseHTTPRequestHandler):
         if path.startswith(("/api/personal/", "/personal/")):
             try:
                 store = self.server.personal
+                task = re.fullmatch(rf"/api/personal/projects/({ID})/codex-task", path)
+                if task:
+                    self._json(200, self.server.codex_tasks.status(task[1]))
+                    return
                 if path == "/api/personal/projects":
                     projects = store.list_projects()
                     self._mark_bridge_request()
@@ -265,9 +270,13 @@ class EditorHandler(BaseHTTPRequestHandler):
         edit = re.fullmatch(rf"/api/personal/projects/({ID})(/codex)?", self.path)
         build_link = re.fullmatch(rf"/api/personal/projects/({ID})/builds", self.path)
         generate_pending = re.fullmatch(rf"/api/personal/projects/({ID})/generate", self.path)
+        codex_task = re.fullmatch(rf"/api/personal/projects/({ID})/codex-task", self.path)
         if not (self.command == "PATCH" and edit or self.command == "POST" and
-                (build_link or generate_pending or self.path in ("/api/build", "/api/suggest", "/api/personal/generate", "/api/ai/connection"))):
+                (build_link or generate_pending or codex_task or self.path in ("/api/build", "/api/suggest", "/api/personal/generate", "/api/ai/connection"))):
             self._json(404, {"error": "找不到该操作"})
+            return
+        if codex_task and self.headers.get("Origin") != "http://" + self.headers["Host"]:
+            self._json(403, {"error": "请从本机编辑器页面启动 Codex 制作任务"})
             return
         if self.headers.get_content_type() != "application/json":
             self._json(415, {"error": "请发送 JSON"})
@@ -290,6 +299,8 @@ class EditorHandler(BaseHTTPRequestHandler):
                 self._json(200, version)
             elif generate_pending:
                 self._json(200, self._generate_pending(generate_pending[1], data))
+            elif codex_task:
+                self._json(202, self.server.codex_tasks.start(codex_task[1], data))
             elif build_link:
                 rev, target = data.get("revision"), data.get("target")
                 mime, body, filename = self._artifact(self.server.personal, build_link[1], rev, target)
@@ -343,6 +354,7 @@ def main():
         cli.exit(1, f"无法启动本地编辑器：{exc}\n")
     server.model = args.model
     server.personal = PersonalStore(args.db)
+    server.codex_tasks = CodexTasks(server.personal)
     url = f"http://127.0.0.1:{server.server_port}/"
     print(f"编辑器 {url}", flush=True)
     with server:

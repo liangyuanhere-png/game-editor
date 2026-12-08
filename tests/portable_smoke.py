@@ -64,6 +64,10 @@ def check(package):
                        "brief": {"gameplay": "用篮子接苹果，漏接三次结束。"}}
             version = json.loads(request("/api/personal/generate", project))
             assert version["kind"] == "catch" and version["config"]["missLimit"] == 3
+            if (app / "codex_tasks.py").is_file():
+                status = json.loads(request("/api/personal/projects/" + project["id"] + "/codex-task"))
+                assert type(status["available"]) is bool and status["task"] is None
+                assert request("/codex-workshop.js") == (app / "codex-workshop.js").read_bytes()
             assert database.is_file(), "Launcher did not pass the database option to the editor"
             preview = request(version["previewUrl"])
             assert b"<iframe" in preview

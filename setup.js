@@ -250,7 +250,7 @@ export function renderSetup(root, project, api) {
     const first=project.setupStep===1;
     if(!project.targets.includes(acceptanceId))acceptanceId=project.targets[0] || '';
     const kind=project.personal?.version?.kind;
-    const revisionNote=first || !project.generated ? '' : kind==='catch' ? '玩法数值可在「调整玩法」中修改。' : kind==='html' ? '可在试玩页更新游戏代码。' : '';
+    const revisionNote=first ? '' : !project.generated ? (!browserMode && b().loop!=='upgrade' ? '点「开始制作」将保存玩法。接物玩法可直接试玩，其他玩法将交给本机 Codex 制作。' : '') : kind==='catch' ? '玩法数值可在「调整玩法」中修改。' : kind==='html' ? '可在试玩页更新游戏代码。' : '';
     view.innerHTML=`<div class="su-wrap ${first?'su-compact':'su-brief'}"><div class="su-path"><button data-click="projects">项目库</button><span aria-hidden="true">/</span>${esc(project.generated ? project.name || title : title)}</div>
       <div class="su-heading"><div><h1>${first?'选择发布平台':'游戏想法'}</h1>${revisionNote?`<p>${revisionNote}</p>`:''}</div><div class="su-actions"><span class="su-hint" role="status"></span><button data-click="draft">保存并返回项目库</button><button class="su-primary" data-click="next">${first?'下一步':b().loop==='upgrade'?'打开设备升级工作台':'开始制作'} <span aria-hidden="true">→</span></button></div></div>
       ${first?renderPlatforms():renderBrief()}</div>`;

@@ -1,5 +1,6 @@
 import {browserMode, editorFetch} from './editor-service.js';
 import {PLATFORMS} from './platforms.js';
+import {createCodexWorkshop} from './codex-workshop.js';
 import {replayCatch} from './catch-engine.js';
 
 const inputNames = {both:'方向键、鼠标或触屏', keyboard:'方向键', pointer:'鼠标或触屏'};
@@ -196,10 +197,17 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
       panel.querySelector('[name=gameHtml]')?.focus();
     },
   });
-  page.append(heading,codexGuide,status,body);
+  const workshop = !browserMode && createCodexWorkshop(project, {
+    start:initialTab === 'start-codex',
+    canLoad:() => !busy && !htmlDraft && !Object.keys(draft).length && !api.briefChanged(),
+    loadVersion:() => fetchVersion('GET'), briefChanged:api.briefChanged,
+  });
+  page.append(heading);
+  if (workshop) page.append(workshop.section);
+  page.append(codexGuide,status,body);
   root.replaceChildren(page);
 
-  let tab = initialTab === 'import' ? 'versions' : initialTab || (personal.version.kind === 'pending' ? 'versions' : 'play');
+  let tab = ['import','start-codex'].includes(initialTab) ? 'versions' : initialTab || (personal.version.kind === 'pending' ? 'versions' : 'play');
   let busy = false, draft = {}, htmlDraft = '';
   let selected = personal.selected || 'miss';
   const expanded = new Set(initialTab === 'import' ? ['import'] : []);
@@ -479,8 +487,12 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
   function tasks() {
     const version = personal.version;
     const pending = version.kind === 'pending';
-    panel.append(element('h2',pending ? '导入游戏' : '玩法清单'));
-    if (pending) {
+    if (!pending || browserMode) panel.append(element('h2',pending ? '导入游戏' : '玩法清单'));
+    if (pending && !browserMode) {
+      const manual = disclosure('import','手动导入游戏代码');
+      manual.append(importGame());
+      panel.append(manual);
+    } else if (pending) {
       panel.append(importGame());
       const sample = disclosure('sample','还没有代码？');
       sample.append(button('先试做接苹果',api.startExample));
@@ -566,6 +578,7 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     const pending = version.kind === 'pending';
     const tabs = pending ? {versions:'制作游戏'} : {play:'试玩',...(version.kind === 'catch' ? {graph:'调整玩法'} : {}),versions:'制作记录'};
     if (!Object.hasOwn(tabs,tab)) tab = Object.keys(tabs)[0];
+    if (workshop) workshop.render();
     heading.replaceChildren(element('h1',project.name),element('p','版本 ' + version.revision + ' · ' + (pending ? '已保存游戏想法' : '可以试玩')));
     navigation.replaceChildren();
     navigation.hidden = pending;
@@ -616,4 +629,5 @@ export function renderPersonalWorkbench(root, project, api, initialTab) {
     }
   }
   draw();
+  if (workshop) workshop.initialize();
 }
